@@ -81,9 +81,9 @@ resolve_thresholds <- function(thresholds) {
 #' @return A tibble with one row per check: `check_id`, `title`, `domain`,
 #'   `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
 #'   example `"record"` or `"subject"`), `message`. The study types used are
-#'   attached as the `"study_type"` attribute, and the full
-#'   [new_check_result()] objects as the `"results"` attribute for the app and
-#'   reporting layers.
+#'   attached as the `"study_type"` attribute, and the full result of each
+#'   check (its flagged records, subject list, and summary table) as the
+#'   `"results"` attribute, a list named by check ID.
 #' @export
 #' @examples
 #' df <- data.frame(
@@ -178,7 +178,7 @@ check_applies <- function(spec, study_type) {
 #' @param data The mapped dataset.
 #' @param results Results accumulated so far (for prerequisite evaluation).
 #' @param thresholds The thresholds list.
-#' @return A [new_check_result()] object.
+#' @return A `new_check_result()` object.
 #' @noRd
 run_one_check <- function(spec, data, results, thresholds) {
   blocked <- intersect(spec$requires, names(results))
@@ -217,7 +217,7 @@ run_one_check <- function(spec, data, results, thresholds) {
 #'
 #' @param spec A registry entry.
 #' @param partial A partial result from a check function or helper.
-#' @return A [new_check_result()] object.
+#' @return A `new_check_result()` object.
 #' @importFrom rlang %||%
 #' @noRd
 finalize_result <- function(spec, partial) {
@@ -241,7 +241,7 @@ finalize_result <- function(spec, partial) {
 
 #' Flatten check results into a tidy findings tibble
 #'
-#' @param results A list of [new_check_result()] objects.
+#' @param results A list of `new_check_result()` objects.
 #' @return One row per check.
 #' @noRd
 results_to_tibble <- function(results) {

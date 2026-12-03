@@ -93,7 +93,7 @@ check_obs_predose <- function(data, thresholds) {
 #' (MAD-based) outlier among observations of the same analyte / compartment and
 #' nominal time (analyte / compartment only when no nominal time is mapped),
 #' using `thresholds$outlier_nmad`. Concentrations are divided by the subject's
-#' reference dose (see [reference_dose()]) so that dose levels are comparable;
+#' reference dose (see `reference_dose()`) so that dose levels are comparable;
 #' observations without one are then left out. Groups with fewer than five
 #' observations are not assessed.
 #'

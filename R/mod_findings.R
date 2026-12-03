@@ -271,7 +271,7 @@ mod_findings_ui <- function(id) {
 #' @param raw_r A reactive returning the dataset as it was uploaded; the
 #'   flagged records are exported with its columns.
 #' @param run_r A reactive returning how the findings were produced, see
-#'   [export_run_info()].
+#'   `export_run_info()`.
 #' @return A reactive that changes to `list(check_id, subject, time)` each time
 #'   the user asks to open the profile browser from a finding.
 #' @noRd

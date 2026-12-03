@@ -65,7 +65,7 @@ new_check_result <- function(check_id, title, domain, severity, status, message,
 #' @param summary_table,flagged_records,subject_list,plot_data Optional output
 #'   tibbles.
 #'
-#' @return A list consumed by [finalize_result()].
+#' @return A list consumed by `finalize_result()`.
 #' @noRd
 result_pass <- function(message, summary_table = NULL, plot_data = NULL,
                         subject_list = NULL) {

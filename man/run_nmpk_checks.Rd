@@ -15,26 +15,26 @@ run_nmpk_checks(
 \item{data}{A data frame of a NONMEM-style (NMPK) dataset.}
 
 \item{mapping}{Optional named character vector mapping canonical variable
-names to user column names (`c(ID = "USUBJID", TIME = "TAFD")`). When
-`NULL`, columns are assumed to already use canonical names. A column that
+names to user column names (\code{c(ID = "USUBJID", TIME = "TAFD")}). When
+\code{NULL}, columns are assumed to already use canonical names. A column that
 already carries a canonical name given to another column is kept as
-`<name>_original`.}
+\verb{<name>_original}.}
 
-\item{thresholds}{A named list of thresholds; see [default_thresholds()].
+\item{thresholds}{A named list of thresholds; see \code{\link[=default_thresholds]{default_thresholds()}}.
 Elements not supplied fall back to their defaults. Each must be a single
 non-negative number.}
 
 \item{study_type}{Character vector of confirmed study types used to gate
-conditional checks. When `NULL` (the default), the types found by
-[infer_study_type()] are used.}
+conditional checks. When \code{NULL} (the default), the types found by
+\code{\link[=infer_study_type]{infer_study_type()}} are used.}
 }
 \value{
-A tibble with one row per check: `check_id`, `title`, `domain`,
-  `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
-  example `"record"` or `"subject"`), `message`. The study types used are
-  attached as the `"study_type"` attribute, and the full
-  [new_check_result()] objects as the `"results"` attribute for the app and
-  reporting layers.
+A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
+\code{severity}, \code{status}, \code{n_flagged}, \code{unit} (what \code{n_flagged} counts, for
+example \code{"record"} or \code{"subject"}), \code{message}. The study types used are
+attached as the \code{"study_type"} attribute, and the full result of each
+check (its flagged records, subject list, and summary table) as the
+\code{"results"} attribute, a list named by check ID.
 }
 \description{
 Headless entry point and the same path the Shiny app uses. Applies the

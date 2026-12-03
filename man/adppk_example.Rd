@@ -6,8 +6,8 @@
 \title{Example ADPPK dataset (clean)}
 \format{
 A data frame with one row per event record and CDISC ADPPK columns
-  including `USUBJIDN`, `STUDYIDN`, `AFRLT`, `NFRLT`, `EVID`, `MDV`, `DV`,
-  `AMT`, `CMT`, `II`, `SS`, `PARAMN`, and baseline covariates.
+including \code{USUBJIDN}, \code{STUDYIDN}, \code{AFRLT}, \code{NFRLT}, \code{EVID}, \code{MDV}, \code{DV},
+\code{AMT}, \code{CMT}, \code{II}, \code{SS}, \code{PARAMN}, and baseline covariates.
 }
 \source{
 \code{pharmaverseadam::adppk}
@@ -18,7 +18,7 @@ adppk_example
 \description{
 A copy of the ADPPK analysis dataset from \pkg{pharmaverseadam}, provided as
 a built-in clean example for trying the app and the checks. It uses CDISC
-ADPPK variable names (e.g. `USUBJIDN`, `AFRLT`, `NFRLT`, `WTBL`, `PARAMN`),
+ADPPK variable names (e.g. \code{USUBJIDN}, \code{AFRLT}, \code{NFRLT}, \code{WTBL}, \code{PARAMN}),
 which the app's variable mapping resolves to canonical NONMEM names.
 }
 \keyword{datasets}

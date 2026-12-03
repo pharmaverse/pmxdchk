@@ -11,15 +11,15 @@ guess_mapping(columns)
 }
 \value{
 A named character vector: names are canonical variables, values the
-  matched column. Only resolved variables are included.
+matched column. Only resolved variables are included.
 }
 \description{
 Matches column names against the canonical NONMEM variables and their common
-aliases, including CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and
-`WTBL`. For each canonical variable, the first alias present in `columns`
+aliases, including CDISC ADPPK names such as \code{USUBJIDN}, \code{AFRLT}, and
+\code{WTBL}. For each canonical variable, the first alias present in \code{columns}
 (case-insensitive) that is not already taken by an earlier canonical
 variable is used. The app pre-fills its mapping with this guess; review it
-before passing it to [run_nmpk_checks()].
+before passing it to \code{\link[=run_nmpk_checks]{run_nmpk_checks()}}.
 }
 \examples{
 guess_mapping(names(adppk_example))

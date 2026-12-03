@@ -11,7 +11,7 @@ A named list of thresholds.
 }
 \description{
 Conservative, data-driven defaults for checks that take tunable cutoffs.
-Passed into every check by [run_nmpk_checks()]; override individual elements
+Passed into every check by \code{\link[=run_nmpk_checks]{run_nmpk_checks()}}; override individual elements
 to retune without touching check code.
 }
 \examples{
