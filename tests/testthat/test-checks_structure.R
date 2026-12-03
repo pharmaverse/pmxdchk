@@ -114,3 +114,24 @@ test_that("CORE-STRUCT-007 flags multiple resets within a subject-period", {
   res <- check_struct_evid4_uniqueness(data, default_thresholds())
   expect_equal(res$status, "flag")
 })
+
+test_that("CORE-STRUCT-008 passes when each subject is one block of records", {
+  data <- make_clean_nmpk()
+  data$ID[3] <- NA # a missing ID does not split the block
+  res <- check_struct_id_contiguous(data, default_thresholds())
+  expect_equal(res$status, "pass")
+})
+
+test_that("CORE-STRUCT-008 flags a subject whose records are split", {
+  data <- make_clean_nmpk()
+  later <- data[data$ID == 1, ]
+  later$TIME <- later$TIME + 24
+  data <- dplyr::bind_rows(data, later) # ID 1, ID 2, ID 1 again
+  findings <- run_nmpk_checks(data)
+  res <- attr(findings, "results")[["CORE-STRUCT-008"]]
+  expect_equal(res$status, "flag")
+  expect_equal(res$n_flagged, 1L)
+  expect_equal(res$subject_list$ID, 1)
+  expect_equal(res$subject_list$n_blocks, 2L)
+  expect_equal(res$flagged_records$.rowid, 9L)
+})

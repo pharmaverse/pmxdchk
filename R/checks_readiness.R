@@ -18,7 +18,7 @@ check_mr_exclusion_flags <- function(data, thresholds) {
 
   excl <- as.character(data[[flag_col]])
   is_excl <- !is.na(excl) & toupper(trimws(excl)) %in% c("Y", "1", "TRUE")
-  reason_col <- grep("EXCLRSN|EXREAS|EXCLREAS|REASON", names(data),
+  reason_col <- grep("EXCL\\w*(RSN|REAS)|EXREAS|^REASON$", names(data),
     ignore.case = TRUE, value = TRUE
   )[1]
 

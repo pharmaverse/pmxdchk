@@ -9,6 +9,7 @@
 order_record_columns <- function(records) {
   front <- c(
     "ID", "issue", "duplicate_type", "pct_of_cmax", "time_difference",
+    "dose_normalized_dv",
     "STUDYID", "TIME", "NTIME", "EVID", "MDV", "DV", "AMT",
     "CMT", "DVID", "OCC", "RATE", "DUR", "SS", "ADDL", "II"
   )

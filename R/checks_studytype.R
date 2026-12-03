@@ -5,6 +5,10 @@
 #' canonical variable names. The result is informational: the app presents it
 #' for user confirmation before checks are selected.
 #'
+#' A dosing variable counts only when it carries a value: `ADDL`, `II`, `SS`,
+#' `RATE`, and `DUR` must hold at least one non-missing value other than zero,
+#' and an occasion variable (`OCC`, `DOSNO`, `PERIOD`) more than one value.
+#'
 #' @param data A data frame with canonical variable names.
 #' @return A tibble with columns `study_type`, `applicable` (logical), `reason`.
 #' @export
@@ -17,6 +21,16 @@
 infer_study_type <- function(data) {
   nms <- names(data)
   has <- function(v) all(v %in% nms)
+  populated <- function(v) {
+    if (!has(v)) {
+      return(FALSE)
+    }
+    x <- trimws(as.character(data[[v]]))
+    num <- suppressWarnings(as.numeric(x))
+    any(!is.na(x) & x != "" & (is.na(num) | num != 0))
+  }
+  varies <- function(v) has(v) && dplyr::n_distinct(data[[v]], na.rm = TRUE) > 1
+  any_of <- function(vars, test) any(vapply(vars, test, logical(1)))
 
   dose_rows <- if (has("EVID")) {
     data$EVID %in% c(1, 4)
@@ -30,9 +44,9 @@ infer_study_type <- function(data) {
   }
 
   multiple_signals <- c(
-    if (any(c("ADDL", "II", "SS") %in% nms)) "ADDL/II/SS present",
-    if (any(c("OCC", "DOSNO", "PERIOD") %in% nms)) {
-      "occasion/dose-number present"
+    if (any_of(c("ADDL", "II", "SS"), populated)) "ADDL/II/SS populated",
+    if (any_of(c("OCC", "DOSNO", "PERIOD"), varies)) {
+      "more than one occasion, dose number, or period"
     },
     if (!is.na(doses_per_id) && doses_per_id > 1) {
       "repeated dose records per subject"
@@ -42,7 +56,7 @@ infer_study_type <- function(data) {
   is_single <- !is_multiple && !is.na(doses_per_id) && doses_per_id <= 1
 
   iv_signals <- c(
-    if (any(c("RATE", "DUR") %in% nms)) "RATE/DUR present",
+    if (any_of(c("RATE", "DUR"), populated)) "RATE/DUR populated",
     if (has("RATE") && any(data$RATE == -2, na.rm = TRUE)) {
       "RATE = -2 convention"
     }

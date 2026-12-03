@@ -14,11 +14,37 @@ test_that("infer_study_type flags single dose for one dose per subject", {
 
 test_that("infer_study_type detects IV and multi-analyte", {
   data <- make_clean_nmpk()
-  data$RATE <- 0
+  data$RATE <- ifelse(data$EVID == 1, 50, 0)
   data$DVID <- rep(c(1, 2), length.out = nrow(data))
   inf <- infer_study_type(data)
   expect_true(inf$applicable[inf$study_type == "IV"])
   expect_true(inf$applicable[inf$study_type == "Multi-analyte"])
+})
+
+test_that("infer_study_type ignores dosing columns that carry no value", {
+  data <- make_clean_nmpk()
+  data$ADDL <- 0
+  data$II <- 0
+  data$SS <- NA
+  data$RATE <- 0
+  data$DUR <- NA
+  data$OCC <- 1
+  inf <- infer_study_type(data)
+  expect_true(inf$applicable[inf$study_type == "Single Dose"])
+  expect_false(inf$applicable[inf$study_type == "Multiple Dose"])
+  expect_false(inf$applicable[inf$study_type == "IV"])
+})
+
+test_that("infer_study_type counts placeholders and several occasions", {
+  data <- make_clean_nmpk()
+  data$ADDL <- -99
+  inf <- infer_study_type(data)
+  expect_true(inf$applicable[inf$study_type == "Multiple Dose"])
+
+  data <- make_clean_nmpk()
+  data$OCC <- rep(1:2, length.out = nrow(data))
+  inf <- infer_study_type(data)
+  expect_true(inf$applicable[inf$study_type == "Multiple Dose"])
 })
 
 test_that("All is always applicable", {

@@ -92,8 +92,10 @@ check_obs_predose <- function(data, thresholds) {
 #' Flags quantifiable observations whose log-concentration is a robust
 #' (MAD-based) outlier among observations of the same analyte / compartment and
 #' nominal time (analyte / compartment only when no nominal time is mapped),
-#' using `thresholds$outlier_nmad`. Groups with fewer than five observations are
-#' not assessed.
+#' using `thresholds$outlier_nmad`. Concentrations are divided by the subject's
+#' reference dose (see [reference_dose()]) so that dose levels are comparable;
+#' observations without one are then left out. Groups with fewer than five
+#' observations are not assessed.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list; uses `outlier_nmad`.
@@ -105,6 +107,12 @@ check_obs_outliers <- function(data, thresholds) {
   dv <- suppressWarnings(as.numeric(data$DV))
 
   obs <- which(evid == 0 & mdv == 0 & !is.na(dv) & dv > 0)
+  dose <- reference_dose(data)
+  by_dose <- any(!is.na(dose[obs]))
+  if (by_dose) {
+    dv <- dv / dose
+    obs <- obs[!is.na(dv[obs])]
+  }
   if (length(obs) < 5) {
     return(result_skip(
       "Too few quantifiable observations for outlier detection."
@@ -124,19 +132,25 @@ check_obs_outliers <- function(data, thresholds) {
   }), use.names = FALSE)
   flagged <- sort(flagged)
 
-  scope <- if (by_time) "their nominal time point" else "the dataset"
+  scope <- paste0(
+    if (by_dose) "dose-normalized ",
+    "concentration outlier(s) relative to ",
+    if (by_time) "their nominal time point" else "the dataset"
+  )
   if (length(flagged) == 0) {
-    return(result_pass(paste0(
-      "No concentration outliers relative to ", scope, "."
-    )))
+    return(result_pass(paste0("No ", scope, ".")))
+  }
+  records <- tibble::as_tibble(data[flagged, , drop = FALSE])
+  if (by_dose) {
+    records$dose_normalized_dv <- dv[flagged]
   }
   result_flag(
     message = paste0(
-      length(flagged), " concentration outlier(s) relative to ", scope,
+      length(flagged), " ", scope,
       " (robust |z| > ", thresholds$outlier_nmad, ")."
     ),
     n_flagged = length(flagged),
-    flagged_records = tibble::as_tibble(data[flagged, , drop = FALSE]),
+    flagged_records = records,
     subject_list = tibble::tibble(ID = unique(data$ID[flagged]))
   )
 }

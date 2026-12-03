@@ -9,7 +9,7 @@
 
 `pmxdchk` is an open-source R package (part of the [pharmaverse](https://pharmaverse.org/)) for checking the quality of NONMEM-style and ADPPK pharmacometric datasets before modeling. It provides:
 
-- **41 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies. Each check states the rule it applies and what to do when it flags.
+- **42 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies. Each check states the rule it applies and what to do when it flags.
 - **A Shiny app** to load a dataset, look at it, work through the findings with the affected records and subject profiles next to each one, record a decision per finding, and export the results.
 - **A headless entry point**, `run_nmpk_checks()`, that runs the same checks from a script.
 
