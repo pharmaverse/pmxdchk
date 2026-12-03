@@ -33,7 +33,7 @@ ul { margin: 6px 0; padding-left: 20px; }
 </head>
 <body>
 <h1>pmxdchk check reference</h1>
-<p class="muted">41 checks, generated 2026-10-09 from pmxdchk 0.0.0.9000.</p>
+<p class="muted">42 checks, generated 2026-12-03 from pmxdchk 0.0.0.9000.</p>
 <h2>Terms</h2>
 <ul>
 <li><strong>Dose record</strong>: EVID 1 or 4.
@@ -62,7 +62,7 @@ ul { margin: 6px 0; padding-left: 20px; }
 <table>
 <thead><tr><th>Check</th><th>Severity</th><th>What it flags</th><th>Runs</th></tr></thead>
 <tbody>
-<tr><td><strong>Study Type Inference and User Confirmation</strong><br><code>CORE-STUDYTYPE-001</code></td><td><span class="sev critical">Critical</span></td><td>Infers study type from the variables present: ADDL/II/SS, an occasion variable, or repeated dose records indicate multiple dose; RATE/DUR indicate IV; more than one DVID among observation records indicates multi-analyte; more than one STUDYID indicates an integrated dataset.<p class="todo"><span class="muted">What to do:</span> Confirm or correct the study type on the Data tab. It decides which conditional checks run.</p></td><td>Always</td></tr>
+<tr><td><strong>Study Type Inference and User Confirmation</strong><br><code>CORE-STUDYTYPE-001</code></td><td><span class="sev critical">Critical</span></td><td>Infers study type from the data: a non-zero ADDL, II, or SS, more than one occasion (OCC, DOSNO, PERIOD), or repeated dose records indicate multiple dose; a non-zero RATE or DUR indicates IV; more than one DVID among observation records indicates multi-analyte; more than one STUDYID indicates an integrated dataset. A variable that is present but empty or all zero does not count.<p class="todo"><span class="muted">What to do:</span> Confirm or correct the study type on the Data tab. It decides which conditional checks run.</p></td><td>Always</td></tr>
 </tbody>
 </table></div>
 <div class="wrap"><h2>Dataset structure</h2>
@@ -76,6 +76,7 @@ ul { margin: 6px 0; padding-left: 20px; }
 <tr><td><strong>Duplicate Records</strong><br><code>CORE-STRUCT-005</code></td><td><span class="sev high">High</span></td><td>Flags records sharing the same ID, TIME, EVID and, when present, CMT, DVID, OCC, DOSNO. Each is labelled as an exact duplicate row or as the same key with different values (for example a different DV or AMT).<p class="todo"><span class="muted">What to do:</span> Remove exact duplicates. For records with the same key but different values, check the source: usually a repeated assay result or a merge error, and only one should remain.</p></td><td>Always<br><span class="muted">Needs ID, TIME, EVID</span></td></tr>
 <tr><td><strong>Missingness by Event Type</strong><br><code>CORE-STRUCT-006</code></td><td><span class="sev medium">Medium</span></td><td>Summarizes missing values per variable and event type. Flags only missingness that is not expected: ID, TIME, EVID, or MDV on any record, AMT on dose records, and covariates on any record. Missing DV on dose records and missing AMT on observation records are expected.<p class="todo"><span class="muted">What to do:</span> Fill or impute unexpected missing values before modeling; NONMEM reads a blank covariate as zero.</p></td><td>Always<br><span class="muted">Needs EVID, MDV</span></td></tr>
 <tr><td><strong>EVID=4 Uniqueness Within Subject and Period</strong><br><code>CORE-STRUCT-007</code></td><td><span class="sev high">High</span></td><td>Flags subjects, or subject-periods when OCC, PERIOD, or DOSNO exists, with more than one EVID = 4 record.<p class="todo"><span class="muted">What to do:</span> Confirm each reset is intended, for example one per crossover period. Unintended resets wipe the amounts in all compartments.</p></td><td>Multiple Dose, Integrated<br><span class="muted">Needs ID, EVID</span></td></tr>
+<tr><td><strong>Subject Records Contiguous</strong><br><code>CORE-STRUCT-008</code></td><td><span class="sev critical">Critical</span></td><td>Reads records in dataset row order, without sorting, and flags a subject whose ID appears again after records of another subject. The flagged records are where each later block starts.<p class="todo"><span class="muted">What to do:</span> Sort the dataset so that all records of a subject are together. NONMEM starts a new individual each time ID changes, so a split subject is modeled as several individuals. If the blocks are different subjects sharing an ID, see CORE-INT-001.</p></td><td>Always<br><span class="muted">Needs ID</span></td></tr>
 </tbody>
 </table></div>
 <div class="wrap"><h2>Time</h2>
@@ -154,7 +155,7 @@ ul { margin: 6px 0; padding-left: 20px; }
 <table>
 <thead><tr><th>Check</th><th>Severity</th><th>What it flags</th><th>Runs</th></tr></thead>
 <tbody>
-<tr><td><strong>Exclusion Flag Internal Consistency</strong><br><code>CORE-MR-001</code></td><td><span class="sev high">High</span></td><td>When an exclusion flag exists, flags excluded records without a reason and non-excluded records that carry a reason.<p class="todo"><span class="muted">What to do:</span> Complete or clear the exclusion reason so that every exclusion is traceable.</p></td><td>Always</td></tr>
+<tr><td><strong>Exclusion Flag Internal Consistency</strong><br><code>CORE-MR-001</code></td><td><span class="sev high">High</span></td><td>When an exclusion flag exists (EXCL, EXCLFL, or a name containing EXCLFL), flags excluded records without a reason and non-excluded records that carry a reason. The reason is read from a variable named REASON or EXREAS, or an EXCL name containing RSN or REAS.<p class="todo"><span class="muted">What to do:</span> Complete or clear the exclusion reason so that every exclusion is traceable.</p></td><td>Always</td></tr>
 <tr><td><strong>Imputation Traceability Signals</strong><br><code>CORE-MR-002</code></td><td><span class="sev medium">Medium</span></td><td>Lists variables named like imputation flags (IMPUT, IMPFL, IMP) with the number of records marked. Never flags.<p class="todo"><span class="muted">What to do:</span> Confirm that every imputed value is documented in the analysis plan.</p></td><td>Always</td></tr>
 <tr><td><strong>Plot-Ready Flagged Subject Review</strong><br><code>CORE-MR-003</code></td><td><span class="sev medium">Medium</span></td><td>Lists every subject flagged by at least one other check, with the checks that flagged them. Never flags.<p class="todo"><span class="muted">What to do:</span> Review these subjects in the Profiles tab.</p></td><td>Always<br><span class="muted">Needs ID, EVID, MDV, DV</span></td></tr>
 </tbody>

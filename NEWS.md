@@ -34,6 +34,15 @@
   checks with it.
 * Mapping a column to a canonical name that another column already carries no
   longer fails; the other column is kept as `<name>_original`.
+* New check CORE-STRUCT-008: flags a subject whose records are not contiguous
+  in the dataset, which NONMEM reads as several individuals.
+* Study type inference ignores dosing variables that carry no value: `ADDL`,
+  `II`, `SS`, `RATE`, and `DUR` count only with a non-missing value other than
+  zero, and `OCC`, `DOSNO`, and `PERIOD` only with more than one value. A
+  single-dose dataset with empty dosing columns is no longer inferred as
+  multiple dose and IV.
+* CORE-MR-001 reads the exclusion reason only from a variable named for it; an
+  unrelated variable such as `DCSREASON` no longer flags every record.
 * A record with a missing `EVID` is no longer reported as a subject without a
   dose (CORE-DOSE-003), and CORE-TIME-003 no longer warns when `VISIT` is
   mapped without `ID`.

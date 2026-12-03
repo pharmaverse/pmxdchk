@@ -18,6 +18,11 @@ Map* sheet of the QC checklist. Operates on a dataset already mapped to
 canonical variable names. The result is informational: the app presents it
 for user confirmation before checks are selected.
 }
+\details{
+A dosing variable counts only when it carries a value: `ADDL`, `II`, `SS`,
+`RATE`, and `DUR` must hold at least one non-missing value other than zero,
+and an occasion variable (`OCC`, `DOSNO`, `PERIOD`) more than one value.
+}
 \examples{
 df <- data.frame(
   ID = c(1, 1, 2, 2), TIME = c(0, 1, 0, 1), EVID = c(1, 0, 1, 0),

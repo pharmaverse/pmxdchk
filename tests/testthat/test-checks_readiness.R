@@ -57,3 +57,12 @@ test_that("CORE-MR-001 flags a reason on a record that is not excluded", {
   res <- check_mr_exclusion_flags(data, default_thresholds())
   expect_equal(res$flagged_records$issue, "reason given but not excluded")
 })
+
+test_that("CORE-MR-001 does not read an unrelated reason as the exclusion", {
+  data <- make_clean_nmpk()
+  data$EXCLFL <- ""
+  data$DCSREASON <- "COMPLETED"
+  res <- check_mr_exclusion_flags(data, default_thresholds())
+  expect_equal(res$status, "pass")
+  expect_match(res$message, "no reason variable")
+})

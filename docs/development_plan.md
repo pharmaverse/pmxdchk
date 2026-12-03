@@ -96,7 +96,7 @@ STRUCT-004/006 feed the Overview, MR-003 feeds the Profile browser.
 | Domain (`<domain>`) | Check IDs | n | Study type | Phase |
 |---|---|---|---|---|
 | `studytype` | CORE-STUDYTYPE-001 | 1 | All (first) | 1 |
-| `structure` | CORE-STRUCT-001..007 | 7 | All | 2 |
+| `structure` | CORE-STRUCT-001..008 | 8 | All | 2 |
 | `time` | CORE-TIME-001..004 | 4 | All | 2 |
 | `dosing` | CORE-DOSE-001..007 | 7 | All / Multiple / IV | 2 / 3 |
 | `observations` | CORE-OBS-001..006 | 6 | All / Single / Multiple | 2 |
@@ -106,6 +106,9 @@ STRUCT-004/006 feed the Overview, MR-003 feeds the Profile browser.
 | `compartment` | CORE-CMP-001..003 | 3 | Multi-analyte | 3 |
 | `integrated` | CORE-INT-001..003 | 3 | Integrated | 3 |
 | `source` | CORE-SRC-000..005 | 6 | Needs source ADaM/SDTM | 4 |
+
+`CORE-STRUCT-008` (subject records contiguous) was added in the package and is
+not in the checklist spreadsheet yet.
 
 `structure` is the dependency root: `CORE-STRUCT-001` (core variable presence),
 `-002` (numeric parsability), `-003` (EVID validity) are prerequisites for most

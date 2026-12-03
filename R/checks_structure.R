@@ -257,3 +257,38 @@ check_struct_evid4_uniqueness <- function(data, thresholds) {
     flagged_records = tibble::as_tibble(data[flagged, , drop = FALSE])
   )
 }
+
+#' CORE-STRUCT-008: Subject records contiguous
+#'
+#' Reads the dataset in row order and flags subjects whose records form more
+#' than one block. NONMEM starts a new individual each time `ID` changes, so a
+#' subject that reappears later is read as two individuals. Records with a
+#' missing `ID` are ignored.
+#'
+#' @param data A mapped NMPK dataset.
+#' @param thresholds A thresholds list (unused).
+#' @return A partial check result. The flagged records are the first record of
+#'   each block after a subject's first one.
+#' @noRd
+check_struct_id_contiguous <- function(data, thresholds) {
+  rows <- which(!is.na(data$ID))
+  id <- data$ID[rows]
+  starts <- c(TRUE, id[-1] != id[-length(id)])[seq_along(id)]
+  again <- starts & duplicated(id)
+  if (!any(again)) {
+    return(result_pass("The records of each subject are contiguous."))
+  }
+  split_ids <- unique(id[again])
+  n_blocks <- tapply(starts, as.character(id), sum)[as.character(split_ids)]
+  result_flag(
+    message = paste0(
+      length(split_ids), " subject(s) whose records are not contiguous; ",
+      "NONMEM would read each block as a separate individual."
+    ),
+    n_flagged = length(split_ids),
+    flagged_records = tibble::as_tibble(data[rows[again], , drop = FALSE]),
+    subject_list = tibble::tibble(
+      ID = split_ids, n_blocks = as.integer(n_blocks)
+    )
+  )
+}
