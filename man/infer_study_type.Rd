@@ -10,18 +10,18 @@ infer_study_type(data)
 \item{data}{A data frame with canonical variable names.}
 }
 \value{
-A tibble with columns `study_type`, `applicable` (logical), `reason`.
+A tibble with columns \code{study_type}, \code{applicable} (logical), \code{reason}.
 }
 \description{
-Data-driven inference for `CORE-STUDYTYPE-001`, following the *Study Type
-Map* sheet of the QC checklist. Operates on a dataset already mapped to
+Data-driven inference for \code{CORE-STUDYTYPE-001}, following the \emph{Study Type
+Map} sheet of the QC checklist. Operates on a dataset already mapped to
 canonical variable names. The result is informational: the app presents it
 for user confirmation before checks are selected.
 }
 \details{
-A dosing variable counts only when it carries a value: `ADDL`, `II`, `SS`,
-`RATE`, and `DUR` must hold at least one non-missing value other than zero,
-and an occasion variable (`OCC`, `DOSNO`, `PERIOD`) more than one value.
+A dosing variable counts only when it carries a value: \code{ADDL}, \code{II}, \code{SS},
+\code{RATE}, and \code{DUR} must hold at least one non-missing value other than zero,
+and an occasion variable (\code{OCC}, \code{DOSNO}, \code{PERIOD}) more than one value.
 }
 \examples{
 df <- data.frame(

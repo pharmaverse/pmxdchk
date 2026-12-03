@@ -3,7 +3,7 @@
 #' Flags subjects whose fixed covariates take more than one distinct value
 #' across their records. Fixed covariates are SEX, RACE, ETHNIC, COUNTRY, and
 #' every continuous covariate that is not time-varying by design (see
-#' [time_varying_covariates()]).
+#' `time_varying_covariates()`).
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
@@ -52,7 +52,7 @@ check_cov_fixed_consistency <- function(data, thresholds) {
 #'
 #' At the subject level (first record per subject), flags continuous covariates
 #' outside the boxplot fences, using `thresholds$outlier_iqr_k`. Laboratory
-#' covariates are assessed on the log scale (see [covariate_outliers()]).
+#' covariates are assessed on the log scale (see `covariate_outliers()`).
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list; uses `outlier_iqr_k`.
@@ -97,7 +97,7 @@ check_cov_outliers <- function(data, thresholds) {
 #' CORE-COV-005: Implausible common covariate values
 #'
 #' Flags covariate values outside the fixed physiological limits in
-#' [cov_plausibility_rules()].
+#' `cov_plausibility_rules()`.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
@@ -242,8 +242,8 @@ check_cov_truncation <- function(data, thresholds) {
 #' CORE-COV-006: Time-varying covariate change review
 #'
 #' For covariates that are time-varying by design (see
-#' [time_varying_covariates()]), flags records outside the overall boxplot
-#' fences (`thresholds$outlier_iqr_k`, see [covariate_outliers()]) and relative
+#' `time_varying_covariates()`), flags records outside the overall boxplot
+#' fences (`thresholds$outlier_iqr_k`, see `covariate_outliers()`) and relative
 #' changes above 50% between
 #' consecutive records of a subject.
 #'

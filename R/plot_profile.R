@@ -2,7 +2,7 @@
 #'
 #' @param data A mapped NMPK dataset.
 #' @return `data` with `.rowid` (row number, matching the check results) and
-#'   `.group` (see [obs_group()]).
+#'   `.group` (see `obs_group()`).
 #' @noRd
 add_review_columns <- function(data) {
   data[[".rowid"]] <- seq_len(nrow(data))

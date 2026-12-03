@@ -37,7 +37,7 @@ mod_data_upload_ui <- function(id) {
 #' Data preview UI
 #'
 #' Filterable preview of the loaded dataset; shown once data is loaded. Uses the
-#' same module id as [mod_data_upload_ui()].
+#' same module id as `mod_data_upload_ui()`.
 #'
 #' @param id Module id.
 #' @return A UI definition.

@@ -7,8 +7,8 @@
 check_catalogue()
 }
 \value{
-A tibble with one row per check: `check_id`, `title`, `domain`,
-  `severity`, `study_types`, `rule`, `guidance`.
+A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
+\code{severity}, \code{study_types}, \code{rule}, \code{guidance}.
 }
 \description{
 Lists every check the package runs, with the rule it applies and what to do

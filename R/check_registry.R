@@ -7,7 +7,7 @@
 #'
 #' @param id Character scalar, the check identifier.
 #' @param fn The check function, with signature `function(data, thresholds)`
-#'   returning a partial result (see [result_pass()]).
+#'   returning a partial result (see `result_pass()`).
 #' @param title Human-readable check title.
 #' @param domain Check domain (e.g. `"structure"`).
 #' @param severity One of `"Critical"`, `"High"`, `"Medium"`.
