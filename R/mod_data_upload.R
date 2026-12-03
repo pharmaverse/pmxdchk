@@ -75,16 +75,24 @@ mod_data_preview_ui <- function(id) {
 #' Read a delimited NMPK dataset
 #'
 #' Guesses the delimiter (comma, semicolon, tab, or space) and reads `.`, the
-#' NONMEM convention for a null value, as missing.
+#' NONMEM convention for a null value, as missing. Column types are decided from
+#' every value, so a column with a single text value stays character instead of
+#' losing that value.
 #'
 #' @param path Path to the file.
-#' @return A tibble.
+#' @return A tibble, with the number of rows that did not have the expected
+#'   number of fields in the `"n_problems"` attribute.
 #' @noRd
 read_nmpk_file <- function(path) {
-  suppressWarnings(readr::read_delim(
+  raw <- suppressWarnings(readr::read_delim(
     path,
-    delim = NULL, na = c("", "NA", "."), trim_ws = TRUE, show_col_types = FALSE
+    delim = NULL, na = c("", "NA", "."), trim_ws = TRUE,
+    col_types = readr::cols(.default = readr::col_character())
   ))
+  n_problems <- length(unique(readr::problems(raw)$row))
+  data <- suppressMessages(readr::type_convert(raw))
+  attr(data, "n_problems") <- n_problems
+  data
 }
 
 #' Data upload module server
@@ -116,6 +124,18 @@ mod_data_upload_server <- function(id) {
           type = "error"
         )
         return()
+      }
+      if (attr(data, "n_problems") > 0) {
+        showNotification(
+          sprintf(
+            paste(
+              "%d row(s) did not have the same number of fields as the",
+              "header. Check the delimiter and the affected rows."
+            ),
+            attr(data, "n_problems")
+          ),
+          type = "warning", duration = NULL
+        )
       }
       load_data(data, input$file$name)
     })

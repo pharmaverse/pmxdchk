@@ -16,10 +16,13 @@ run_nmpk_checks(
 
 \item{mapping}{Optional named character vector mapping canonical variable
 names to user column names (`c(ID = "USUBJID", TIME = "TAFD")`). When
-`NULL`, columns are assumed to already use canonical names.}
+`NULL`, columns are assumed to already use canonical names. A column that
+already carries a canonical name given to another column is kept as
+`<name>_original`.}
 
-\item{thresholds}{A list of thresholds; see [default_thresholds()]. Elements
-not supplied fall back to their defaults.}
+\item{thresholds}{A named list of thresholds; see [default_thresholds()].
+Elements not supplied fall back to their defaults. Each must be a single
+non-negative number.}
 
 \item{study_type}{Character vector of confirmed study types used to gate
 conditional checks. Defaults to `"All"`.}

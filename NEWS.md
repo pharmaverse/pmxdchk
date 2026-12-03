@@ -29,12 +29,27 @@
   flagged by other checks.
 * `USUBJID` and `VISIT` are canonical variables; `USUBJID` is no longer preferred
   over a numeric identifier for `ID`.
+* `run_nmpk_checks()` stops with an error on an unknown threshold name or a
+  threshold that is not a single non-negative number, instead of running the
+  checks with it.
+* Mapping a column to a canonical name that another column already carries no
+  longer fails; the other column is kept as `<name>_original`.
+* A record with a missing `EVID` is no longer reported as a subject without a
+  dose (CORE-DOSE-003), and CORE-TIME-003 no longer warns when `VISIT` is
+  mapped without `ID`.
 
 ## App
 
 * Built-in example datasets can be loaded from the Data tab.
 * Uploads accept comma-, semicolon-, tab-, and space-delimited text and read
   `.`, the NONMEM null value, as missing.
+* Column types of an uploaded file are decided from every value: a numeric
+  column with a few text values is kept as text and reported by
+  CORE-STRUCT-002, where those values were previously read as missing. Rows
+  with a different number of fields than the header raise a warning.
+* Files up to 500 MB can be uploaded (previously 5 MB); set
+  `options(shiny.maxRequestSize = )` before `run_app()` for another limit.
+* Checks do not run while a threshold is empty or negative.
 * Findings is the main workspace: it lists the checks to review with triage
   progress, and for the selected check shows the rule, guidance, the profile of
   each affected subject, all result tables, and the triage decision, which is

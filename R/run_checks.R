@@ -18,6 +18,47 @@ default_thresholds <- function() {
   )
 }
 
+#' Thresholds that are not a single non-negative number
+#'
+#' @param thresholds A named list of thresholds.
+#' @return The names of the invalid elements.
+#' @noRd
+invalid_thresholds <- function(thresholds) {
+  ok <- vapply(thresholds, function(x) {
+    is.numeric(x) && length(x) == 1 && is.finite(x) && x >= 0
+  }, logical(1))
+  names(thresholds)[!ok]
+}
+
+#' Fill in default thresholds and validate the result
+#'
+#' @param thresholds A named list overriding elements of
+#'   [default_thresholds()].
+#' @return The complete thresholds list.
+#' @noRd
+resolve_thresholds <- function(thresholds) {
+  defaults <- default_thresholds()
+  if (length(thresholds) > 0 && !rlang::is_named(thresholds)) {
+    rlang::abort("`thresholds` must be a named list.")
+  }
+  unknown <- setdiff(names(thresholds), names(defaults))
+  if (length(unknown) > 0) {
+    rlang::abort(paste0(
+      "Unknown threshold(s): ", paste(unknown, collapse = ", "),
+      ". See `default_thresholds()`."
+    ))
+  }
+  defaults[names(thresholds)] <- thresholds
+  bad <- invalid_thresholds(defaults)
+  if (length(bad) > 0) {
+    rlang::abort(paste0(
+      "Threshold(s) must be a single non-negative number: ",
+      paste(bad, collapse = ", "), "."
+    ))
+  }
+  defaults
+}
+
 #' Run NONMEM dataset quality checks
 #'
 #' Headless entry point and the same path the Shiny app uses. Applies the
@@ -27,9 +68,12 @@ default_thresholds <- function() {
 #' @param data A data frame of a NONMEM-style (NMPK) dataset.
 #' @param mapping Optional named character vector mapping canonical variable
 #'   names to user column names (`c(ID = "USUBJID", TIME = "TAFD")`). When
-#'   `NULL`, columns are assumed to already use canonical names.
-#' @param thresholds A list of thresholds; see [default_thresholds()]. Elements
-#'   not supplied fall back to their defaults.
+#'   `NULL`, columns are assumed to already use canonical names. A column that
+#'   already carries a canonical name given to another column is kept as
+#'   `<name>_original`.
+#' @param thresholds A named list of thresholds; see [default_thresholds()].
+#'   Elements not supplied fall back to their defaults. Each must be a single
+#'   non-negative number.
 #' @param study_type Character vector of confirmed study types used to gate
 #'   conditional checks. Defaults to `"All"`.
 #'
@@ -47,9 +91,7 @@ default_thresholds <- function() {
 run_nmpk_checks <- function(data, mapping = NULL,
                             thresholds = default_thresholds(),
                             study_type = "All") {
-  defaults <- default_thresholds()
-  defaults[names(thresholds)] <- thresholds
-  thresholds <- defaults
+  thresholds <- resolve_thresholds(thresholds)
   data <- apply_mapping(data, mapping)
   data[[".rowid"]] <- seq_len(nrow(data))
   specs <- order_checks(check_registry())
@@ -67,8 +109,8 @@ run_nmpk_checks <- function(data, mapping = NULL,
 
 #' Apply a variable mapping to a dataset
 #'
-#' Renames user columns to canonical names. A fuller mapping UI arrives in
-#' Phase 1; this handles the rename so the engine is usable headless now.
+#' Renames user columns to canonical names. A column that already carries a
+#' canonical name given to another column is kept as `<name>_original`.
 #'
 #' @inheritParams run_nmpk_checks
 #' @return A tibble with canonical column names where mapped.
@@ -83,6 +125,8 @@ apply_mapping <- function(data, mapping = NULL) {
   if (length(present) == 0) {
     return(data)
   }
+  displaced <- setdiff(intersect(names(present), names(data)), present)
+  names(data)[match(displaced, names(data))] <- paste0(displaced, "_original")
   dplyr::rename(data, !!!stats::setNames(unname(present), names(present)))
 }
 

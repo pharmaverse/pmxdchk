@@ -52,6 +52,15 @@ test_that("CORE-TIME-003 uses VISIT to confirm a predose sample", {
   expect_equal(res$flagged_records$issue, "not at the first-dose visit")
 })
 
+test_that("CORE-TIME-003 runs with VISIT but without ID", {
+  data <- make_clean_nmpk()
+  data$TIME[2] <- -0.5
+  data$VISIT <- "Day 1"
+  data$ID <- NULL
+  expect_no_warning(res <- check_time_negative(data, default_thresholds()))
+  expect_equal(res$status, "pass")
+})
+
 test_that("CORE-TIME-001 allows TIME to restart on a reset record", {
   data <- dplyr::bind_rows(make_clean_nmpk(), make_clean_nmpk())
   data <- data[order(data$ID), ]

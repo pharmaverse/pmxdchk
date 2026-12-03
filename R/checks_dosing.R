@@ -82,7 +82,7 @@ check_dose_distribution <- function(data, thresholds) {
 #' @noRd
 check_dose_obs_no_dose <- function(data, thresholds) {
   evid <- suppressWarnings(as.numeric(data$EVID))
-  obs_ids <- unique(data$ID[evid == 0])
+  obs_ids <- unique(data$ID[evid %in% 0])
   dose_ids <- unique(data$ID[evid %in% c(1, 4)])
   bad <- setdiff(obs_ids, dose_ids)
 
@@ -107,7 +107,7 @@ check_dose_dose_no_obs <- function(data, thresholds) {
   mdv <- suppressWarnings(as.numeric(data$MDV))
   dv <- suppressWarnings(as.numeric(data$DV))
   dose_ids <- unique(data$ID[evid %in% c(1, 4)])
-  qobs_ids <- unique(data$ID[evid == 0 & mdv == 0 & !is.na(dv)])
+  qobs_ids <- unique(data$ID[evid %in% 0 & mdv %in% 0 & !is.na(dv)])
   bad <- setdiff(dose_ids, qobs_ids)
 
   if (length(bad) == 0) {

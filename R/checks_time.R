@@ -99,7 +99,7 @@ check_time_negative <- function(data, thresholds) {
   is_dose <- evid %in% c(1, 4)
   assessment <- ifelse(is_dose[neg], "dose record", "predose (expected)")
   by <- tibble::tibble(assessment = assessment)
-  if ("VISIT" %in% names(data)) {
+  if (all(c("VISIT", "ID") %in% names(data))) {
     visit <- as.character(data$VISIT)
     id <- as.character(data$ID)
     first <- which(is_dose & !duplicated(ifelse(is_dose, id, NA)))
