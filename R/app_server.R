@@ -5,6 +5,11 @@
 #' @import shiny
 #' @noRd
 app_server <- function(input, output, session) {
+  # Shiny's 5 MB default is smaller than many pooled NMPK datasets.
+  if (is.null(getOption("shiny.maxRequestSize"))) {
+    options(shiny.maxRequestSize = 500 * 1024^2)
+  }
+
   upload <- mod_data_upload_server("upload")
   data_r <- reactive(upload()$data)
   study_type <- mod_check_studytype_server("studytype", data_r)
@@ -25,6 +30,16 @@ app_server <- function(input, output, session) {
       showNotification(
         "Load a dataset and confirm the variable mapping first.",
         type = "warning"
+      )
+      return(invisible())
+    }
+    if (length(invalid_thresholds(thresholds())) > 0) {
+      showNotification(
+        paste(
+          "Enter a non-negative number for every threshold on the Data tab",
+          "before running the checks."
+        ),
+        type = "error"
       )
       return(invisible())
     }

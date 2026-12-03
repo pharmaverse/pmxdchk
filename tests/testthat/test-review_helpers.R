@@ -71,3 +71,22 @@ test_that("read_nmpk_file guesses the delimiter and reads '.' as missing", {
     expect_equal(data$DV, c(NA, 5.5))
   }
 })
+
+test_that("read_nmpk_file keeps a rare text value instead of dropping it", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  data <- data.frame(ID = as.character(rep(1:300, each = 10)), DV = 1.5)
+  data$ID[2900] <- "X12"
+  utils::write.csv(data, path, row.names = FALSE, quote = FALSE)
+  read <- read_nmpk_file(path)
+  expect_equal(read$ID[2900], "X12")
+  expect_type(read$DV, "double")
+  expect_equal(attr(read, "n_problems"), 0L)
+})
+
+test_that("read_nmpk_file counts rows with the wrong number of fields", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  writeLines(c("ID,TIME,DV", "1,0,5", "1,1", "1,2,4,9"), path)
+  expect_equal(attr(read_nmpk_file(path), "n_problems"), 2L)
+})

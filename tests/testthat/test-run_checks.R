@@ -43,6 +43,34 @@ test_that("apply_mapping renames user columns to canonical names", {
   expect_false(any(findings$status %in% c("flag", "error")))
 })
 
+test_that("apply_mapping keeps a column whose canonical name is taken", {
+  data <- make_clean_nmpk()
+  data$AVAL <- data$DV * 2
+  mapped <- apply_mapping(data, c(ID = "ID", DV = "AVAL"))
+  expect_equal(mapped$DV, data$AVAL)
+  expect_equal(mapped$DV_original, data$DV)
+  expect_false("AVAL" %in% names(mapped))
+
+  swapped <- apply_mapping(data, c(DV = "AVAL", AVAL = "DV"))
+  expect_equal(swapped$DV, data$AVAL)
+  expect_equal(swapped$AVAL, data$DV)
+})
+
+test_that("run_nmpk_checks rejects unknown and invalid thresholds", {
+  data <- make_clean_nmpk()
+  expect_error(
+    run_nmpk_checks(data, thresholds = list(outlier_mad = 3)), "outlier_mad"
+  )
+  expect_error(
+    run_nmpk_checks(data, thresholds = list(outlier_nmad = NA)), "outlier_nmad"
+  )
+  expect_error(
+    run_nmpk_checks(data, thresholds = list(min_quantifiable_n = -1)),
+    "min_quantifiable_n"
+  )
+  expect_error(run_nmpk_checks(data, thresholds = list(3)), "named")
+})
+
 test_that("every registered check runs on the multidose fixture", {
   st <- c("All", "Multiple Dose", "IV", "Multi-analyte", "Integrated")
   findings <- run_nmpk_checks(make_multidose_nmpk(), study_type = st)

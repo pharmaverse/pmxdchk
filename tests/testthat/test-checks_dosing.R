@@ -109,3 +109,11 @@ test_that("CORE-DOSE-005 flags ADDL on a non-dose record", {
   data$II[2] <- 24
   expect_equal(check_dose_addl_ii(data, default_thresholds())$n_flagged, 1L)
 })
+
+test_that("CORE-DOSE-003 and -004 do not report a subject for a missing EVID", {
+  data <- make_clean_nmpk()
+  data$EVID[2] <- NA
+  th <- default_thresholds()
+  expect_equal(check_dose_obs_no_dose(data, th)$status, "pass")
+  expect_equal(check_dose_dose_no_obs(data, th)$status, "pass")
+})
