@@ -8,7 +8,7 @@ run_nmpk_checks(
   data,
   mapping = NULL,
   thresholds = default_thresholds(),
-  study_type = "All"
+  study_type = NULL
 )
 }
 \arguments{
@@ -25,13 +25,16 @@ Elements not supplied fall back to their defaults. Each must be a single
 non-negative number.}
 
 \item{study_type}{Character vector of confirmed study types used to gate
-conditional checks. Defaults to `"All"`.}
+conditional checks. When `NULL` (the default), the types found by
+[infer_study_type()] are used.}
 }
 \value{
 A tibble with one row per check: `check_id`, `title`, `domain`,
-  `severity`, `status`, `n_flagged`, `message`. The full
-  [new_check_result()] objects are
-  attached as the `"results"` attribute for the app and reporting layers.
+  `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
+  example `"record"` or `"subject"`), `message`. The study types used are
+  attached as the `"study_type"` attribute, and the full
+  [new_check_result()] objects as the `"results"` attribute for the app and
+  reporting layers.
 }
 \description{
 Headless entry point and the same path the Shiny app uses. Applies the

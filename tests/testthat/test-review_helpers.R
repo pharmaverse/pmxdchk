@@ -33,8 +33,78 @@ test_that("findings_list shows the triage state of findings to review", {
   rows <- findings_list(findings, c("CORE-DOSE-001" = "reject"))
   flagged <- findings$check_id == "CORE-DOSE-001"
   expect_equal(rows$triage[flagged], "not an issue")
-  expect_equal(rows$result[flagged], "1 flagged")
+  expect_equal(rows$result[flagged], "1 record")
   expect_true(all(rows$triage[findings$status == "pass"] == ""))
+})
+
+test_that("flagged_label names what was counted", {
+  expect_equal(flagged_label(1, "record"), "1 record")
+  expect_equal(flagged_label(c(0, 2), "subject"), c("0 subjects", "2 subjects"))
+})
+
+test_that("unchanged_findings lists the findings a re-run left as they were", {
+  data <- make_clean_nmpk()
+  data$AMT[1] <- 0
+  first <- run_nmpk_checks(data, thresholds = list(min_quantifiable_n = 4))
+  second <- run_nmpk_checks(data, thresholds = list(min_quantifiable_n = 5))
+  flagged <- first$check_id[first$status == "flag"]
+  expect_setequal(flagged, c("CORE-DOSE-001", "CORE-OBS-006"))
+  expect_equal(unchanged_findings(first, second), "CORE-DOSE-001")
+  expect_setequal(unchanged_findings(first, first), flagged)
+  expect_equal(unchanged_findings(NULL, first), character())
+})
+
+test_that("export_flagged_records returns rows of the uploaded dataset", {
+  raw <- make_clean_nmpk()
+  names(raw)[names(raw) == "TIME"] <- "AFRLT"
+  raw$DV[1] <- 5 # a DV value on a dose record
+  raw$AMT[5] <- 0
+  findings <- run_nmpk_checks(raw, mapping = c(TIME = "AFRLT"))
+  out <- export_flagged_records(attr(findings, "results"), raw)
+  expect_named(out, c("check_id", "dataset_row", "issue", names(raw)))
+  expect_equal(
+    out$dataset_row[out$check_id == "CORE-DOSE-001"], "5"
+  )
+  expect_equal(
+    out$issue[out$check_id == "CORE-OBS-001"], "dose record with a DV value"
+  )
+  clean <- run_nmpk_checks(make_clean_nmpk())
+  expect_equal(
+    nrow(export_flagged_records(attr(clean, "results"), make_clean_nmpk())), 0
+  )
+})
+
+test_that("export_finding_tables covers subject-level findings", {
+  data <- make_multidose_nmpk()
+  data <- data[!(data$ID == 2 & data$EVID == 1), ]
+  data$AGE[data$ID == 4] <- 900
+  findings <- run_nmpk_checks(data)
+  out <- export_finding_tables(attr(findings, "results"))
+  expect_true(all(c("check_id", "table", "ID") %in% names(out)))
+  expect_equal(
+    out$ID[out$check_id == "CORE-DOSE-003" & out$table == "subjects"], "2"
+  )
+  expect_true("CORE-COV-005" %in% out$check_id[out$table == "summary"])
+  expect_false("CORE-STRUCT-004" %in% out$check_id) # passed: not exported
+})
+
+test_that("export_run_info records how the findings were produced", {
+  findings <- run_nmpk_checks(make_clean_nmpk())
+  info <- export_run_info(
+    list(
+      dataset = "study1.csv", time = as.POSIXct("2026-01-01 10:00:00"),
+      study_type = c("All", "Single Dose"),
+      thresholds = default_thresholds(), mapping = c(ID = "USUBJIDN")
+    ),
+    findings
+  )
+  value <- stats::setNames(info$value, info$item)
+  expect_equal(value[["dataset"]], "study1.csv")
+  expect_equal(value[["study type"]], "All, Single Dose")
+  expect_equal(value[["threshold: outlier_nmad"]], "5")
+  expect_equal(value[["mapping: ID"]], "USUBJIDN")
+  expect_equal(value[["checks run"]], as.character(nrow(findings)))
+  expect_true("pmxdchk version" %in% info$item)
 })
 
 test_that("finding_has_profile is limited to record or PK subject findings", {

@@ -10,7 +10,8 @@
 #' @param severity One of `"Critical"`, `"High"`, `"Medium"`.
 #' @param status One of `"pass"`, `"flag"`, `"skip"`, `"error"`.
 #' @param message Character scalar, one-line human-readable conclusion.
-#' @param n_flagged Integer, number of flagged records or subjects.
+#' @param n_flagged Integer, number of flagged items.
+#' @param unit Character scalar, what `n_flagged` counts (e.g. `"record"`).
 #' @param summary_table,flagged_records,subject_list,plot_data Optional tibbles
 #'   carrying the check's structured output.
 #' @param rule,guidance Character scalars from the registry: what the check
@@ -19,7 +20,7 @@
 #' @return An object of class `pmxdchk_check_result`.
 #' @noRd
 new_check_result <- function(check_id, title, domain, severity, status, message,
-                             n_flagged = 0L,
+                             n_flagged = 0L, unit = "record",
                              summary_table = NULL,
                              flagged_records = NULL,
                              subject_list = NULL,
@@ -40,6 +41,7 @@ new_check_result <- function(check_id, title, domain, severity, status, message,
       status = status,
       message = message,
       n_flagged = as.integer(n_flagged),
+      unit = unit,
       summary_table = summary_table,
       flagged_records = flagged_records,
       subject_list = subject_list,

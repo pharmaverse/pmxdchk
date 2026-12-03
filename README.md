@@ -38,7 +38,7 @@ run_app()
 
 1. **Data** — upload a delimited text file (`.csv`, `.txt`, `.dat`) or load a built-in example, confirm the variable mapping and the inferred study type, and run the checks. CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL` are mapped to NONMEM names automatically.
 2. **Overview** — counts, concentration-time profiles of all subjects, dose levels, and missing values.
-3. **Findings** — the checks to review, most severe first. Each shows its rule, the affected records, the profile of each affected subject, and what to do. Decisions and comments are exported with the findings as CSV.
+3. **Findings** — the checks to review, most severe first. Each shows its rule, the affected records, the profile of each affected subject, and what to do. A decision stays in place when the checks are run again and the finding has not changed. Four CSV exports: the findings with decisions and comments, the flagged records with the columns of the uploaded file, the subject and summary tables, and the run information (dataset, time, package version, study type, thresholds, mapping).
 4. **Profiles** — any subject's profile and records, with flagged records marked.
 5. **Check library** — every check and its rule.
 
@@ -49,11 +49,11 @@ The app runs locally: your data stay on your machine.
 ```r
 library(pmxdchk)
 
-findings <- run_nmpk_checks(
-  adppk_corrupted,
-  mapping = c(ID = "USUBJIDN", TIME = "AFRLT", NTIME = "NFRLT", WT = "WTBL"),
-  study_type = c("All", "Multiple Dose")
-)
+# Map CDISC ADPPK names to NONMEM names; review the guess before using it
+mapping <- guess_mapping(names(adppk_corrupted))
+
+# The study type is inferred from the data unless `study_type` is given
+findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
 findings[findings$status == "flag", c("check_id", "severity", "message")]
 
 # The rule and guidance of every check

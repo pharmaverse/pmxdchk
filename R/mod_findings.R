@@ -1,3 +1,14 @@
+#' Columns that checks add to their flagged records
+#'
+#' @return A character vector of column names.
+#' @noRd
+diagnostic_columns <- function() {
+  c(
+    "issue", "duplicate_type", "pct_of_cmax", "time_difference",
+    "dose_normalized_dv"
+  )
+}
+
 #' Order the columns of a flagged-records table for review
 #'
 #' Puts the subject, the diagnostic columns added by checks, and the key NONMEM
@@ -8,8 +19,7 @@
 #' @noRd
 order_record_columns <- function(records) {
   front <- c(
-    "ID", "issue", "duplicate_type", "pct_of_cmax", "time_difference",
-    "dose_normalized_dv",
+    "ID", diagnostic_columns(),
     "STUDYID", "TIME", "NTIME", "EVID", "MDV", "DV", "AMT",
     "CMT", "DVID", "OCC", "RATE", "DUR", "SS", "ADDL", "II"
   )
@@ -29,6 +39,112 @@ finding_has_profile <- function(result) {
   pk_domain <- result$domain %in% c("dosing", "observations")
   result$status == "flag" && length(result_subject_ids(result)) > 0 &&
     (!is.null(result$flagged_records) || pk_domain)
+}
+
+#' Count of flagged items with what was counted
+#'
+#' @param n Number of flagged items.
+#' @param unit What was counted, in the singular (e.g. `"record"`).
+#' @return A character vector such as `"3 records"`.
+#' @noRd
+flagged_label <- function(n, unit) {
+  paste0(n, " ", unit, ifelse(n == 1, "", "s"))
+}
+
+#' Findings that a re-run left as they were
+#'
+#' A triage decision carries over to a new run only when the finding it was
+#' made on still needs review and reports the same result.
+#'
+#' @param old,new Findings tibbles of the previous and the new run; `old` may
+#'   be `NULL`.
+#' @return A character vector of check IDs.
+#' @noRd
+unchanged_findings <- function(old, new) {
+  if (is.null(old)) {
+    return(character())
+  }
+  key <- function(df, ids) {
+    i <- match(ids, df$check_id)
+    paste(df$status[i], df$n_flagged[i], df$message[i], sep = "\r")
+  }
+  review <- new$check_id[new$status %in% c("flag", "error")]
+  ids <- intersect(review, old$check_id)
+  ids[key(old, ids) == key(new, ids)]
+}
+
+#' Flagged records of every check, as rows of the uploaded dataset
+#'
+#' @param results A list of `pmxdchk_check_result` objects.
+#' @param raw The dataset as it was uploaded, before variable mapping.
+#' @return A tibble of character columns: `check_id`, `dataset_row`, the
+#'   diagnostic columns added by the checks, then the columns of `raw`.
+#' @noRd
+export_flagged_records <- function(results, raw) {
+  rows <- lapply(results, function(r) {
+    fr <- r$flagged_records
+    if (is.null(fr) || nrow(fr) == 0) {
+      return(NULL)
+    }
+    out <- suppressMessages(dplyr::bind_cols(
+      check_id = r$check_id, dataset_row = fr$.rowid,
+      fr[, intersect(names(fr), diagnostic_columns()), drop = FALSE],
+      raw[fr$.rowid, , drop = FALSE]
+    ))
+    out[] <- lapply(out, as.character)
+    out
+  })
+  dplyr::relocate(
+    dplyr::bind_rows(rows), dplyr::any_of(diagnostic_columns()),
+    .after = dplyr::any_of("dataset_row")
+  )
+}
+
+#' Subject and summary tables of the checks to review
+#'
+#' @param results A list of `pmxdchk_check_result` objects.
+#' @return A tibble of character columns: `check_id`, `table` (`"subjects"` or
+#'   `"summary"`), then the columns of the tables.
+#' @noRd
+export_finding_tables <- function(results) {
+  review <- Filter(function(r) r$status %in% c("flag", "error"), results)
+  dplyr::bind_rows(lapply(review, function(r) {
+    tables <- list(subjects = r$subject_list, summary = r$summary_table)
+    tables <- Filter(function(t) !is.null(t) && nrow(t) > 0, tables)
+    dplyr::bind_rows(lapply(names(tables), function(name) {
+      out <- tibble::as_tibble(tables[[name]])
+      out[] <- lapply(out, as.character)
+      dplyr::bind_cols(check_id = r$check_id, table = name, out)
+    }))
+  }))
+}
+
+#' How a set of findings was produced
+#'
+#' @param run A list with `dataset`, `time`, `study_type`, `thresholds`, and
+#'   `mapping`.
+#' @param findings The findings tibble of that run.
+#' @return A tibble with columns `item` and `value`.
+#' @noRd
+export_run_info <- function(run, findings) {
+  version <- tryCatch(
+    as.character(getNamespaceVersion("pmxdchk")),
+    error = function(e) NA_character_
+  )
+  info <- c(
+    "dataset" = run$dataset,
+    "run time" = format(run$time, "%Y-%m-%d %H:%M:%S %Z"),
+    "pmxdchk version" = version,
+    "study type" = paste(run$study_type, collapse = ", "),
+    "checks run" = nrow(findings),
+    "checks to review" = sum(findings$status %in% c("flag", "error")),
+    stats::setNames(
+      vapply(run$thresholds, format, character(1)),
+      paste("threshold:", names(run$thresholds))
+    ),
+    stats::setNames(run$mapping, paste("mapping:", names(run$mapping)))
+  )
+  tibble::tibble(item = names(info), value = unname(info))
 }
 
 #' Rows of the findings list
@@ -55,7 +171,7 @@ findings_list <- function(df, states) {
     ),
     severity = df$severity,
     result = ifelse(
-      df$status == "flag", paste(df$n_flagged, "flagged"), df$status
+      df$status == "flag", flagged_label(df$n_flagged, df$unit), df$status
     ),
     triage = ifelse(needs_review, unname(labels[state]), ""),
     status = df$status,
@@ -97,6 +213,14 @@ mod_findings_ui <- function(id) {
             ),
             downloadButton(
               ns("dl_flagged"), "Flagged records (CSV)",
+              class = "btn-sm btn-outline-secondary"
+            ),
+            downloadButton(
+              ns("dl_tables"), "Subject and summary tables (CSV)",
+              class = "btn-sm btn-outline-secondary"
+            ),
+            downloadButton(
+              ns("dl_run"), "Run information (CSV)",
               class = "btn-sm btn-outline-secondary"
             )
           )
@@ -142,23 +266,36 @@ mod_findings_ui <- function(id) {
 #' @param id Module id.
 #' @param data_r A reactive returning the mapped dataset.
 #' @param results_r A reactive returning the findings tibble from
-#'   [run_nmpk_checks()] (with check results attached).
+#'   [run_nmpk_checks()] (with check results attached), or `NULL` when no
+#'   dataset has been checked.
+#' @param raw_r A reactive returning the dataset as it was uploaded; the
+#'   flagged records are exported with its columns.
+#' @param run_r A reactive returning how the findings were produced, see
+#'   [export_run_info()].
 #' @return A reactive that changes to `list(check_id, subject, time)` each time
 #'   the user asks to open the profile browser from a finding.
 #' @noRd
-mod_findings_server <- function(id, data_r, results_r) {
+mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
+                                run_r = reactive(NULL)) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     states <- reactiveVal(character())
     comments <- reactiveVal(character())
     selected <- reactiveVal(NULL)
     to_profiles <- reactiveVal(NULL)
+    previous <- reactiveVal(NULL)
 
+    # A re-run keeps the decisions on findings it did not change, and the
+    # comments on every finding still to review. Another dataset clears both.
     observeEvent(results_r(), {
+      res <- results_r()
+      review <- res$check_id[res$status %in% c("flag", "error")]
+      keep <- unchanged_findings(previous(), res)
       selected(NULL)
-      states(character())
-      comments(character())
-    }, ignoreNULL = FALSE)
+      states(states()[names(states()) %in% keep])
+      comments(comments()[names(comments()) %in% review])
+      previous(res)
+    }, ignoreNULL = FALSE, priority = 10)
 
     output$notice <- renderUI({
       if (is.null(results_r())) {
@@ -340,7 +477,9 @@ mod_findings_server <- function(id, data_r, results_r) {
           class = "d-flex flex-wrap align-items-center gap-1 mb-3",
           ui_badge(r$severity, severity_type(r$severity)),
           switch(r$status,
-            flag = ui_badge(paste(r$n_flagged, "flagged"), "danger"),
+            flag = ui_badge(
+              paste(flagged_label(r$n_flagged, r$unit), "flagged"), "danger"
+            ),
             pass = ui_badge("pass", "success"),
             ui_badge(r$status, "secondary")
           ),
@@ -459,26 +598,33 @@ mod_findings_server <- function(id, data_r, results_r) {
       df
     })
 
-    flagged_all <- reactive({
-      objs <- attr(results_r(), "results")
-      rows <- lapply(names(objs), function(cid) {
-        fr <- objs[[cid]]$flagged_records
-        if (is.null(fr) || nrow(fr) == 0) {
-          return(NULL)
-        }
-        fr[] <- lapply(fr, as.character)
-        dplyr::mutate(fr, check_id = cid, .before = 1)
-      })
-      dplyr::bind_rows(rows)
-    })
-
     output$dl_findings <- downloadHandler(
       filename = function() "pmxdchk_findings.csv",
       content = function(file) readr::write_csv(export(), file)
     )
     output$dl_flagged <- downloadHandler(
       filename = function() "pmxdchk_flagged_records.csv",
-      content = function(file) readr::write_csv(flagged_all(), file)
+      content = function(file) {
+        readr::write_csv(
+          export_flagged_records(attr(results_r(), "results"), raw_r()), file,
+          na = ""
+        )
+      }
+    )
+    output$dl_tables <- downloadHandler(
+      filename = function() "pmxdchk_subject_and_summary_tables.csv",
+      content = function(file) {
+        readr::write_csv(
+          export_finding_tables(attr(results_r(), "results")), file,
+          na = ""
+        )
+      }
+    )
+    output$dl_run <- downloadHandler(
+      filename = function() "pmxdchk_run_information.csv",
+      content = function(file) {
+        readr::write_csv(export_run_info(req(run_r()), findings()), file)
+      }
     )
 
     reactive(to_profiles())

@@ -5,7 +5,7 @@ test_that("run_nmpk_checks returns a tidy findings tibble", {
     names(findings),
     c(
       "check_id", "title", "domain", "severity", "status", "n_flagged",
-      "message"
+      "unit", "message"
     )
   )
   expect_true(
@@ -54,6 +54,30 @@ test_that("apply_mapping keeps a column whose canonical name is taken", {
   swapped <- apply_mapping(data, c(DV = "AVAL", AVAL = "DV"))
   expect_equal(swapped$DV, data$AVAL)
   expect_equal(swapped$AVAL, data$DV)
+})
+
+test_that("run_nmpk_checks infers the study type unless one is given", {
+  data <- make_multidose_nmpk()
+  findings <- run_nmpk_checks(data)
+  expect_true("CORE-DOSE-005" %in% findings$check_id)
+  expect_equal(attr(findings, "study_type"), c("All", "Multiple Dose"))
+
+  findings <- run_nmpk_checks(data, study_type = "All")
+  expect_false("CORE-DOSE-005" %in% findings$check_id)
+  expect_equal(attr(findings, "study_type"), "All")
+})
+
+test_that("findings state what n_flagged counts", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$ID == 1 & data$EVID == 1] <- 0 # one record
+  data <- data[!(data$ID == 2 & data$EVID == 1), ] # one subject
+  data$AGE[data$ID == 3] <- NA # one variable
+  findings <- run_nmpk_checks(data)
+  unit <- stats::setNames(findings$unit, findings$check_id)
+  expect_equal(unit[["CORE-DOSE-001"]], "record")
+  expect_equal(unit[["CORE-DOSE-003"]], "subject")
+  expect_equal(unit[["CORE-STRUCT-006"]], "variable")
+  expect_true(all(nzchar(findings$unit)))
 })
 
 test_that("run_nmpk_checks rejects unknown and invalid thresholds", {

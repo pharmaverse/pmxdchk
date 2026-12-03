@@ -34,3 +34,56 @@ test_that("the app does not run checks with an empty threshold", {
     expect_s3_class(results_rv(), "tbl_df")
   })
 })
+
+test_that("the data preview filter searches the whole dataset", {
+  ids <- pmxdchk::adppk_example$USUBJID
+  target <- ids[length(ids)]
+  expect_false(target %in% ids[1:500])
+  shiny::testServer(mod_data_upload_server, {
+    session$setInputs(example_clean = 1)
+    expect_equal(nrow(preview_data()), 500)
+    session$setInputs(filter_col = "USUBJID", filter_val = target)
+    expect_gt(nrow(preview_data()), 0)
+    expect_true(all(preview_data()$USUBJID == target))
+  })
+})
+
+test_that("the upload module returns the dataset as it was uploaded", {
+  shiny::testServer(mod_data_upload_server, {
+    session$setInputs(example_clean = 1)
+    session$setInputs(confirm = 1)
+    expect_named(confirmed()$raw, names(pmxdchk::adppk_example))
+    expect_true("TIME" %in% names(confirmed()$data))
+  })
+})
+
+test_that("triage decisions survive a re-run that leaves the finding as is", {
+  data <- make_clean_nmpk()
+  data$AMT[1] <- 0
+  run <- function(n) {
+    run_nmpk_checks(data, thresholds = list(min_quantifiable_n = n))
+  }
+  results <- shiny::reactiveVal(NULL)
+  shiny::testServer(
+    mod_findings_server,
+    args = list(data_r = shiny::reactive(data), results_r = results),
+    {
+      results(run(4))
+      session$flushReact()
+      selected("CORE-DOSE-001")
+      session$setInputs(state = "reject", comment = "placebo run-in")
+      selected("CORE-OBS-006")
+      session$setInputs(state = "accept", comment = "ask the programmer")
+
+      results(run(5)) # CORE-OBS-006 now reports another cutoff
+      session$flushReact()
+      expect_equal(states(), c("CORE-DOSE-001" = "reject"))
+      expect_equal(comments()[["CORE-OBS-006"]], "ask the programmer")
+
+      results(NULL) # another dataset
+      session$flushReact()
+      expect_length(states(), 0)
+      expect_length(comments(), 0)
+    }
+  )
+})
