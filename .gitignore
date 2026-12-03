@@ -55,3 +55,11 @@ AGENTS.md
 
 # Shinylive export (built by dev/make_shinylive.R)
 /_shinylive/
+
+# pkgdown site (built by the pkgdown workflow)
+/_site/
+
+# Built vignettes
+/inst/doc/
+/doc/
+/Meta/

@@ -103,3 +103,12 @@
   data preview; the status line stays visible while scrolling; the Findings tab
   shows the number of checks to review; severity, result, and triage state are
   shown as badges; plots use a colour-blind safe palette.
+
+## Documentation
+
+* New vignette, "Get started with pmxdchk": the checks from a script, step by
+  step.
+* The package has a website, <https://pharmaverse.github.io/pmxdchk/>, with the
+  function reference and a check reference built from the package. The browser
+  demo moved to <https://pharmaverse.github.io/pmxdchk/demo/>.
+* Help pages render code and links; they showed the markdown source.

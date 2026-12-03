@@ -1,0 +1,72 @@
+---
+title: "Check reference"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+library(pmxdchk)
+catalogue <- check_catalogue()
+```
+
+Every check that `pmxdchk` `r as.character(utils::packageVersion("pmxdchk"))`
+runs (`r nrow(catalogue)` checks), with the rule it applies and what to do when
+it flags. This page is built from `check_catalogue()`, so it states the rules
+the package actually applies.
+
+A check limited to a study type runs only when that type is inferred from the
+data or confirmed by the user. Cutoffs named in the rules can be changed; the
+defaults are:
+
+```{r}
+defaults <- default_thresholds()
+knitr::kable(
+  data.frame(
+    threshold = names(defaults),
+    default = vapply(defaults, format, character(1))
+  ),
+  row.names = FALSE
+)
+```
+
+```{r, results = "asis"}
+domains <- c(
+  studytype = "Study type",
+  structure = "Dataset structure",
+  time = "Time",
+  dosing = "Dosing",
+  observations = "Observations",
+  covariates = "Covariates",
+  compartment = "Compartment and analyte",
+  occasion = "Occasion",
+  integrated = "Pooled studies",
+  readiness = "Modeling readiness"
+)
+esc <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  gsub(">", "&gt;", x, fixed = TRUE)
+}
+for (domain in intersect(names(domains), catalogue$domain)) {
+  checks <- catalogue[catalogue$domain == domain, ]
+  checks <- checks[order(checks$check_id), ]
+  runs_for <- ifelse(
+    grepl("All", checks$study_types, fixed = TRUE), "Always", checks$study_types
+  )
+  cat("\n\n## ", domains[[domain]], "\n\n", sep = "")
+  print(knitr::kable(
+    data.frame(
+      Check = paste0(
+        "<strong>", esc(checks$title), "</strong><br><code>",
+        checks$check_id, "</code>"
+      ),
+      Severity = checks$severity,
+      `Runs for` = runs_for,
+      `What is checked` = esc(checks$rule),
+      `What to do` = esc(checks$guidance),
+      check.names = FALSE
+    ),
+    format = "html", escape = FALSE, row.names = FALSE,
+    table.attr = "class=\"table\""
+  ))
+}
+```

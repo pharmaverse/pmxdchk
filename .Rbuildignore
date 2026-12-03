@@ -14,3 +14,7 @@ $run_dev.*
 \.gitkeep$
 ^\.lintr$
 ^_shinylive$
+^_pkgdown\.yml$
+^_site$
+^pkgdown$
+^vignettes/articles$

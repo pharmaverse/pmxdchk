@@ -1,0 +1,32 @@
+url: https://pharmaverse.github.io/pmxdchk/
+
+# docs/ holds project documents, so the site is built elsewhere.
+destination: _site
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news, demo]
+    right: [search, github]
+  components:
+    demo:
+      text: Live demo
+      href: https://pharmaverse.github.io/pmxdchk/demo/
+
+reference:
+  - title: Run the checks
+    contents:
+      - run_nmpk_checks
+      - guess_mapping
+      - infer_study_type
+      - default_thresholds
+      - check_catalogue
+  - title: Review in the app
+    contents:
+      - run_app
+  - title: Example data
+    contents:
+      - adppk_example
+      - adppk_corrupted
