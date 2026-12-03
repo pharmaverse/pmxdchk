@@ -127,7 +127,14 @@ app_server <- function(input, output, session) {
   results <- reactive(results_rv())
 
   mod_overview_server("overview", data_r)
-  to_profiles <- mod_findings_server("findings", data_r, results)
+  run_info <- reactive({
+    run <- req(last_run())
+    c(run, list(dataset = upload()$name, mapping = upload()$mapping))
+  })
+  to_profiles <- mod_findings_server(
+    "findings", data_r, results,
+    raw_r = reactive(upload()$raw), run_r = run_info
+  )
   mod_profile_server("profile", data_r, results, to_profiles)
 
   observeEvent(to_profiles(), {

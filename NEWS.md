@@ -34,6 +34,14 @@
   checks with it.
 * Mapping a column to a canonical name that another column already carries no
   longer fails; the other column is kept as `<name>_original`.
+* `run_nmpk_checks()` infers the study type with `infer_study_type()` when
+  `study_type` is not given, so the conditional checks run by default; it ran
+  only the general checks before. The types used are returned in the
+  `"study_type"` attribute.
+* `guess_mapping()` is exported: it proposes the mapping from CDISC ADPPK and
+  other common column names to the NONMEM names, as the app does.
+* Findings have a `unit` column that states what `n_flagged` counts (records,
+  subjects, variables, values, ...).
 * New check CORE-STRUCT-008: flags a subject whose records are not contiguous
   in the dataset, which NONMEM reads as several individuals.
 * Study type inference ignores dosing variables that carry no value: `ADDL`,
@@ -67,6 +75,18 @@
 * Files up to 500 MB can be uploaded (previously 5 MB); set
   `options(shiny.maxRequestSize = )` before `run_app()` for another limit.
 * Checks do not run while a threshold is empty or negative.
+* Running the checks again keeps the decision on every finding that did not
+  change and the comment on every finding still to review; it cleared all of
+  them before. Loading another dataset still starts afresh.
+* The flagged records are exported as rows of the uploaded file, with its
+  column names and a `dataset_row` number, where the mapped names were used.
+* Two new exports: the subject and summary tables of the findings, which no
+  export contained, and the run information (dataset, time, package version,
+  study type, thresholds, and variable mapping).
+* Findings show what was counted ("3 subjects", "2 variables") in place of
+  "flagged".
+* The filter of the data preview searches the whole dataset, not only its
+  first 500 rows.
 * Findings is the main workspace: it lists the checks to review with triage
   progress, and for the selected check shows the rule, guidance, the profile of
   each affected subject, all result tables, and the triage decision, which is

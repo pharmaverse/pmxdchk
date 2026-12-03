@@ -75,12 +75,15 @@ resolve_thresholds <- function(thresholds) {
 #'   Elements not supplied fall back to their defaults. Each must be a single
 #'   non-negative number.
 #' @param study_type Character vector of confirmed study types used to gate
-#'   conditional checks. Defaults to `"All"`.
+#'   conditional checks. When `NULL` (the default), the types found by
+#'   [infer_study_type()] are used.
 #'
 #' @return A tibble with one row per check: `check_id`, `title`, `domain`,
-#'   `severity`, `status`, `n_flagged`, `message`. The full
-#'   [new_check_result()] objects are
-#'   attached as the `"results"` attribute for the app and reporting layers.
+#'   `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
+#'   example `"record"` or `"subject"`), `message`. The study types used are
+#'   attached as the `"study_type"` attribute, and the full
+#'   [new_check_result()] objects as the `"results"` attribute for the app and
+#'   reporting layers.
 #' @export
 #' @examples
 #' df <- data.frame(
@@ -90,9 +93,13 @@ resolve_thresholds <- function(thresholds) {
 #' run_nmpk_checks(df)
 run_nmpk_checks <- function(data, mapping = NULL,
                             thresholds = default_thresholds(),
-                            study_type = "All") {
+                            study_type = NULL) {
   thresholds <- resolve_thresholds(thresholds)
   data <- apply_mapping(data, mapping)
+  if (is.null(study_type)) {
+    inferred <- infer_study_type(data)
+    study_type <- inferred$study_type[inferred$applicable]
+  }
   data[[".rowid"]] <- seq_len(nrow(data))
   specs <- order_checks(check_registry())
 
@@ -103,6 +110,7 @@ run_nmpk_checks <- function(data, mapping = NULL,
   }
 
   findings <- results_to_tibble(results)
+  attr(findings, "study_type") <- study_type
   attr(findings, "results") <- results
   findings
 }
@@ -221,6 +229,7 @@ finalize_result <- function(spec, partial) {
     status = partial$status,
     message = partial$message,
     n_flagged = partial$n_flagged %||% 0L,
+    unit = spec$unit,
     summary_table = partial$summary_table,
     flagged_records = partial$flagged_records,
     subject_list = partial$subject_list,
@@ -240,7 +249,8 @@ results_to_tibble <- function(results) {
     return(tibble::tibble(
       check_id = character(), title = character(), domain = character(),
       severity = character(),
-      status = character(), n_flagged = integer(), message = character()
+      status = character(), n_flagged = integer(), unit = character(),
+      message = character()
     ))
   }
   purrr::map_dfr(results, function(r) {
@@ -251,6 +261,7 @@ results_to_tibble <- function(results) {
       severity = r$severity,
       status = r$status,
       n_flagged = r$n_flagged,
+      unit = r$unit,
       message = r$message
     )
   })

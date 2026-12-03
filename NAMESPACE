@@ -2,6 +2,7 @@
 
 export(check_catalogue)
 export(default_thresholds)
+export(guess_mapping)
 export(infer_study_type)
 export(run_app)
 export(run_nmpk_checks)

@@ -77,17 +77,21 @@ nmpk_var_labels <- function() {
   )
 }
 
-#' Auto-guess a canonical-to-user-column mapping
+#' Guess the variable mapping of a dataset
 #'
-#' For each canonical variable, returns the first alias present in `columns`
+#' Matches column names against the canonical NONMEM variables and their common
+#' aliases, including CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and
+#' `WTBL`. For each canonical variable, the first alias present in `columns`
 #' (case-insensitive) that is not already taken by an earlier canonical
-#' variable. Datasets that already use canonical names resolve to a
-#' near-identity mapping, supporting the frictionless path in the upload module.
+#' variable is used. The app pre-fills its mapping with this guess; review it
+#' before passing it to [run_nmpk_checks()].
 #'
-#' @param columns Character vector of column names in the uploaded dataset.
+#' @param columns Character vector of column names in the dataset.
 #' @return A named character vector: names are canonical variables, values the
-#'   matched user column. Only resolved variables are included.
-#' @noRd
+#'   matched column. Only resolved variables are included.
+#' @export
+#' @examples
+#' guess_mapping(names(adppk_example))
 guess_mapping <- function(columns) {
   dict <- nmpk_var_dictionary()
   lower <- tolower(columns)

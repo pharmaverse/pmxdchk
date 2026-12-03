@@ -98,9 +98,10 @@ read_nmpk_file <- function(path) {
 #' Data upload module server
 #'
 #' @param id Module id.
-#' @return A reactive returning `list(data, mapping, name)` once the user
-#'   confirms the mapping, where `data` uses canonical variable names. It
-#'   returns `NULL` again as soon as a different dataset is loaded.
+#' @return A reactive returning `list(data, raw, mapping, name)` once the user
+#'   confirms the mapping, where `data` uses canonical variable names and `raw`
+#'   is the dataset as it was loaded. It returns `NULL` again as soon as a
+#'   different dataset is loaded.
 #' @noRd
 mod_data_upload_server <- function(id) {
   moduleServer(id, function(input, output, session) {
@@ -186,9 +187,9 @@ mod_data_upload_server <- function(id) {
       )
     })
 
-    preview_data <- reactive({
+    filtered <- reactive({
       req(raw())
-      d <- dplyr::slice_head(raw(), n = 500)
+      d <- raw()
       col <- input$filter_col
       val <- input$filter_val
       if (!is.null(col) && nzchar(col) && !is.null(val) && nzchar(val)) {
@@ -200,6 +201,7 @@ mod_data_upload_server <- function(id) {
       }
       d
     })
+    preview_data <- reactive(dplyr::slice_head(filtered(), n = 500))
 
     output$preview <- DT::renderDT(
       {
@@ -289,10 +291,17 @@ mod_data_upload_server <- function(id) {
       req(raw())
       tags$small(
         class = "text-muted",
-        sprintf(
-          "Showing %d of %d rows (first 500 previewed).",
-          nrow(preview_data()), nrow(raw())
-        )
+        if (nrow(filtered()) < nrow(raw())) {
+          sprintf(
+            "Showing %d of %d matching rows (%d rows in the dataset).",
+            nrow(preview_data()), nrow(filtered()), nrow(raw())
+          )
+        } else {
+          sprintf(
+            "Showing the first %d of %d rows.",
+            nrow(preview_data()), nrow(raw())
+          )
+        }
       )
     })
 
@@ -342,6 +351,7 @@ mod_data_upload_server <- function(id) {
       mapping <- current_mapping()
       confirmed(list(
         data = apply_mapping(raw(), mapping),
+        raw = raw(),
         mapping = mapping,
         name = loaded()$name
       ))
