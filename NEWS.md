@@ -41,6 +41,14 @@
   zero, and `OCC`, `DOSNO`, and `PERIOD` only with more than one value. A
   single-dose dataset with empty dosing columns is no longer inferred as
   multiple dose and IV.
+* CORE-OBS-005 divides each concentration by the amount of the subject's most
+  recent dose before comparing, so a cohort is no longer flagged for its dose
+  level. Observations of subjects without a dose record are not assessed; the
+  flagged records carry a `dose_normalized_dv` column.
+* CORE-COV-004 and CORE-COV-006 assess laboratory covariates (creatinine,
+  CrCL, eGFR, albumin, ALT, AST, bilirubin) on the log scale, where their
+  skewed distributions no longer produce outliers, and flag a value of zero or
+  below.
 * CORE-MR-001 reads the exclusion reason only from a variable named for it; an
   unrelated variable such as `DCSREASON` no longer flags every record.
 * A record with a missing `EVID` is no longer reported as a subject without a

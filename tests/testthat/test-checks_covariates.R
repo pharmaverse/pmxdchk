@@ -98,6 +98,21 @@ test_that("CORE-COV-005 reports the plausible range for extra covariates", {
   expect_match(res$summary_table$plausible_range, "0 - 500")
 })
 
+test_that("CORE-COV-004 assesses laboratory covariates on the log scale", {
+  data <- make_cov_nmpk()[rep(1:6, 2), ]
+  data$ID <- 1:12
+  # Right-skewed, as liver enzymes are: unremarkable on the log scale.
+  data$ALTBL <- c(12, 14, 15, 16, 18, 20, 22, 25, 30, 40, 60, 95)
+  expect_equal(check_cov_outliers(data, default_thresholds())$status, "pass")
+  expect_true(any(tukey_outliers(data$ALTBL, 3)))
+
+  data$ALTBL[1] <- 5000
+  data$ALTBL[2] <- 0
+  res <- check_cov_outliers(data, default_thresholds())
+  expect_equal(res$summary_table$variable, c("ALTBL", "ALTBL"))
+  expect_setequal(res$summary_table$value, c(5000, 0))
+})
+
 test_that("CORE-COV-006 skips without time-varying covariates", {
   res <- check_cov_time_varying(make_clean_nmpk(), default_thresholds())
   expect_equal(res$status, "skip")

@@ -274,12 +274,17 @@ register_builtin_checks <- function() {
       "Among quantifiable observations with the same nominal time and ",
       "analyte or compartment (or analyte only when no nominal time is ",
       "mapped), flags log concentrations more than the outlier cutoff ",
-      "(robust |z|) from the group median."
+      "(robust |z|) from the group median. Concentrations are first ",
+      "divided by the amount of the subject's most recent dose, so that ",
+      "dose levels are comparable; observations of subjects without a ",
+      "dose record are not assessed."
     ),
     guidance = paste0(
       "Open the subject in Profiles. Check units, sample swaps, and ",
       "dosing history before excluding anything; an outlier is a prompt ",
-      "for review, not proof of error."
+      "for review, not proof of error. When every observation of a ",
+      "subject is flagged, check the dose amount first (CORE-DOSE-002): ",
+      "concentrations are compared per unit of dose."
     )
   )
 
@@ -295,7 +300,10 @@ register_builtin_checks <- function() {
     rule = paste0(
       "Using one value per subject, flags continuous covariates outside ",
       "the boxplot fences Q1 - k x IQR and Q3 + k x IQR, where k is the ",
-      "boxplot fence set in Settings (default 3, Tukey's far-out limit)."
+      "boxplot fence set in Settings (default 3, Tukey's far-out limit). ",
+      "Laboratory covariates (creatinine, CrCL, eGFR, albumin, ALT, AST, ",
+      "bilirubin) are right-skewed and are assessed on the log scale; a ",
+      "value of zero or below is flagged."
     ),
     guidance = paste0(
       "Verify flagged values against the source. Extreme but real values ",
@@ -878,8 +886,9 @@ register_builtin_checks <- function() {
     requires = c("CORE-STUDYTYPE-001", "CORE-TIME-001", "CORE-COV-004"),
     rule = paste0(
       "For covariates that change within most subjects, flags records ",
-      "outside the overall boxplot fences (k from Settings) and changes ",
-      "of more than 50% between consecutive records of a subject."
+      "outside the overall boxplot fences (k from Settings, on the log ",
+      "scale for laboratory covariates) and changes of more than 50% ",
+      "between consecutive records of a subject."
     ),
     guidance = paste0(
       "Check flagged values against the source vital signs or laboratory ",

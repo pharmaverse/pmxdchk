@@ -64,6 +64,70 @@ tukey_outliers <- function(x, k) {
   !is.na(x) & (x < q[1] - k * iqr | x > q[2] + k * iqr)
 }
 
+#' Boxplot outlier flags for a covariate
+#'
+#' Laboratory covariates (creatinine, CrCL, eGFR, albumin, ALT, AST, bilirubin)
+#' are right-skewed, so their fences are computed on the log scale and a value
+#' of zero or below is flagged. Other covariates use the original scale.
+#'
+#' @param x Numeric vector of covariate values.
+#' @param name The covariate's column name.
+#' @param k Fence multiplier.
+#' @return A logical vector the length of `x`; `NA` entries are `FALSE`.
+#' @noRd
+covariate_outliers <- function(x, name, k) {
+  lab <- grepl(
+    "^(CRCL|EGFR|CREAT|SCR|ALB|ALT|AST|TBIL|BILI)(BL)?$", name,
+    ignore.case = TRUE
+  )
+  if (!lab) {
+    return(tukey_outliers(x, k))
+  }
+  positive <- !is.na(x) & x > 0
+  log_x <- rep(NA_real_, length(x))
+  log_x[positive] <- log(x[positive])
+  tukey_outliers(log_x, k) | (!is.na(x) & !positive)
+}
+
+#' Reference dose amount of each record
+#'
+#' The amount of the subject's most recent dose record (EVID 1 or 4 with a
+#' positive `AMT`) at or before the record's `TIME`; for records before the
+#' first dose, the amount of the first dose. Doses implied by `ADDL` repeat the
+#' amount of their record, so they need no expansion.
+#'
+#' @param data A mapped NMPK dataset.
+#' @return A numeric vector the length of `data`; `NA` for subjects without a
+#'   dose record or when `ID`, `TIME`, `EVID`, or `AMT` is absent.
+#' @noRd
+reference_dose <- function(data) {
+  n <- nrow(data)
+  if (!all(c("ID", "TIME", "EVID", "AMT") %in% names(data))) {
+    return(rep(NA_real_, n))
+  }
+  id <- as.character(data$ID)
+  amt <- suppressWarnings(as.numeric(data$AMT))
+  is_dose <- suppressWarnings(as.numeric(data$EVID)) %in% c(1, 4) &
+    !is.na(amt) & amt > 0
+  ord <- order(id, suppressWarnings(as.numeric(data$TIME)), !is_dose)
+  id <- id[ord]
+  amt <- amt[ord]
+  is_dose <- is_dose[ord]
+
+  # Row of the latest dose so far, kept only when it is the same subject's.
+  last <- cummax(ifelse(is_dose, seq_len(n), 0L))
+  last[last == 0] <- NA
+  same_subject <- !is.na(last) & !is.na(id) & id[last] == id
+  dose <- ifelse(same_subject, amt[last], NA_real_)
+  first <- which(is_dose & !duplicated(ifelse(is_dose, id, NA)))
+  before <- is.na(dose) & !is.na(id)
+  dose[before] <- amt[first][match(id[before], id[first])]
+
+  out <- numeric(n)
+  out[ord] <- dose
+  out
+}
+
 #' Observation grouping label
 #'
 #' Labels each record with the analyte / matrix it belongs to, using `DVID` and

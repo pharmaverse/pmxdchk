@@ -123,3 +123,38 @@ test_that("CORE-OBS-005 compares within a nominal time point", {
   res <- check_obs_outliers(data, default_thresholds())
   expect_equal(res$n_flagged, 1L)
 })
+
+test_that("reference_dose is the most recent dose, else the first one", {
+  data <- tibble::tibble(
+    ID = c(1, 1, 1, 1, 1, 2),
+    TIME = c(-1, 0, 2, 24, 26, 1),
+    EVID = c(0, 1, 0, 1, 0, 0),
+    AMT = c(0, 100, 0, 50, 0, 0)
+  )
+  expect_equal(reference_dose(data), c(100, 100, 100, 50, 50, NA))
+  data$AMT <- NULL
+  expect_equal(reference_dose(data), rep(NA_real_, 6))
+})
+
+test_that("CORE-OBS-005 does not flag a cohort for its dose level", {
+  data <- make_multidose_nmpk()
+  spread <- rep(c(0.9, 0.95, 1, 1.05, 1.1, 1.15), each = 5)
+  data$DV[data$EVID == 0] <- data$DV[data$EVID == 0] * spread
+  low <- data$ID == 6
+  data$AMT[low & data$EVID == 1] <- 1
+  data$DV[low & data$EVID == 0] <- data$DV[low & data$EVID == 0] / 100
+  expect_equal(check_obs_outliers(data, default_thresholds())$status, "pass")
+
+  data$DV[low & data$NTIME == 8] <- data$DV[low & data$NTIME == 8] * 1000
+  res <- check_obs_outliers(data, default_thresholds())
+  expect_equal(res$n_flagged, 1L)
+  expect_equal(res$flagged_records$ID, 6)
+  expect_true("dose_normalized_dv" %in% names(res$flagged_records))
+})
+
+test_that("CORE-OBS-005 leaves out observations without a reference dose", {
+  data <- make_multidose_nmpk()
+  data <- data[!(data$ID == 1 & data$EVID == 1), ]
+  data$DV[data$ID == 1 & data$EVID == 0] <- 1e6
+  expect_equal(check_obs_outliers(data, default_thresholds())$status, "pass")
+})

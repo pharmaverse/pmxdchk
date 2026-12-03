@@ -51,7 +51,8 @@ check_cov_fixed_consistency <- function(data, thresholds) {
 #' CORE-COV-004: Continuous covariate outlier detection
 #'
 #' At the subject level (first record per subject), flags continuous covariates
-#' outside the boxplot fences, using `thresholds$outlier_iqr_k`.
+#' outside the boxplot fences, using `thresholds$outlier_iqr_k`. Laboratory
+#' covariates are assessed on the log scale (see [covariate_outliers()]).
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list; uses `outlier_iqr_k`.
@@ -68,7 +69,7 @@ check_cov_outliers <- function(data, thresholds) {
   for (cv in covs) {
     x <- suppressWarnings(as.numeric(first[[cv]]))
     if (sum(!is.na(x)) < 5) next
-    out <- which(tukey_outliers(x, thresholds$outlier_iqr_k))
+    out <- which(covariate_outliers(x, cv, thresholds$outlier_iqr_k))
     if (length(out) > 0) {
       flagged[[cv]] <- tibble::tibble(
         ID = as.character(first$ID[out]), variable = cv, value = x[out]
@@ -242,7 +243,8 @@ check_cov_truncation <- function(data, thresholds) {
 #'
 #' For covariates that are time-varying by design (see
 #' [time_varying_covariates()]), flags records outside the overall boxplot
-#' fences (`thresholds$outlier_iqr_k`) and relative changes above 50% between
+#' fences (`thresholds$outlier_iqr_k`, see [covariate_outliers()]) and relative
+#' changes above 50% between
 #' consecutive records of a subject.
 #'
 #' @param data A mapped NMPK dataset.
@@ -268,7 +270,7 @@ check_cov_time_varying <- function(data, thresholds) {
     reason <- rep(NA_character_, nrow(data))
     reason[which(jump)] <- "change above 50% from previous record"
     reason[
-      tukey_outliers(x, thresholds$outlier_iqr_k)
+      covariate_outliers(x, cv, thresholds$outlier_iqr_k)
     ] <- "outside overall boxplot fences"
     hit <- which(!is.na(reason))
     if (length(hit) > 0) {
