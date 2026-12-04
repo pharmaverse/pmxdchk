@@ -56,7 +56,7 @@ test_that("the report shows review decisions only when they are given", {
   expect_match(html, "issue to fix", fixed = TRUE)
   expect_match(html, "placebo run-in &lt;script&gt;", fixed = TRUE)
   expect_no_match(html, "<script>alert", fixed = TRUE)
-  expect_match(html, "2 with a decision", fixed = TRUE)
+  expect_match(html, "With a decision", fixed = TRUE)
 })
 
 test_that("the report cuts long tables and says so", {
@@ -103,13 +103,21 @@ test_that("the report module downloads the report with the chosen options", {
     args = list(
       results_r = shiny::reactive(findings),
       triage_r = shiny::reactive(triage),
-      run_r = shiny::reactive(list(dataset = "study1.csv"))
+      run_r = shiny::reactive(list(dataset = "study1.csv")),
+      data_r = shiny::reactive(make_multidose_nmpk())
     ),
     {
-      session$setInputs(title = "Study 1 QC", detail = "review", max_rows = NA)
+      session$setInputs(
+        title = "Study 1 QC", detail = "review", max_rows = NA, plots = FALSE
+      )
       html <- paste(readLines(output$download, warn = FALSE), collapse = "\n")
       expect_match(html, "<title>Study 1 QC</title>", fixed = TRUE)
       expect_match(html, "ask the programmer", fixed = TRUE)
+      expect_no_match(html, "<img", fixed = TRUE)
+
+      session$setInputs(plots = TRUE)
+      html <- paste(readLines(output$download, warn = FALSE), collapse = "\n")
+      expect_match(html, "data:image/png;base64", fixed = TRUE)
     }
   )
 })
@@ -123,4 +131,58 @@ test_that("the app hands the review decisions to the report", {
     expect_named(triage, c("check_id", "triage_state", "triage_comment"))
     expect_setequal(triage$check_id, results_rv()$check_id)
   })
+})
+
+test_that("the report shows key figures, the outcome bar, and links", {
+  html <- report_html(report_findings())
+  expect_match(html, "class=\"tile\"", fixed = TRUE)
+  expect_match(html, "Subjects", fixed = TRUE)
+  expect_match(html, "To review", fixed = TRUE)
+  expect_match(html, "class=\"bar\"", fixed = TRUE)
+  expect_match(html, "flagged, critical", fixed = TRUE)
+  expect_match(html, "href=\"#CORE-DOSE-001\"", fixed = TRUE)
+  expect_match(html, "id=\"CORE-DOSE-001\"", fixed = TRUE)
+})
+
+test_that("the report draws plots only when the dataset is given", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$EVID == 1] <- 0 # six flagged dose records, one per subject
+  data$DV[data$ID == 3 & data$EVID == 0][2] <- 5000 # a flagged observation
+  findings <- run_nmpk_checks(data)
+  n_images <- function(html) lengths(regmatches(html, gregexpr("<img", html)))
+
+  without <- report_html(findings)
+  expect_equal(n_images(without), 0)
+  expect_no_match(without, "Dataset at a glance", fixed = TRUE)
+
+  with <- report_html(findings, data = data, max_subjects = 2)
+  expect_match(with, "Dataset at a glance", fixed = TRUE)
+  expect_match(with, "data:image/png;base64", fixed = TRUE)
+  expect_match(
+    with, "Profiles of the affected subjects (first 2 of 6)", fixed = TRUE
+  )
+  expect_gte(n_images(with), 3) # overview, CORE-DOSE-001, CORE-OBS-005
+})
+
+test_that("plot_finding_profiles draws one panel per subject", {
+  data <- make_multidose_nmpk()
+  plot <- plot_finding_profiles(data, c("1", "2"), flagged_rows = c(1L, 3L))
+  expect_s3_class(plot, "ggplot")
+  expect_equal(nlevels(plot$data$subject), 2)
+  # Row 1 is a dose record, row 3 an observation.
+  expect_equal(sum(plot$data$flagged), 1)
+  expect_null(plot_finding_profiles(data[data$EVID == 1, ], "1"))
+})
+
+test_that("write_check_report maps the dataset before drawing it", {
+  raw <- make_multidose_nmpk()
+  names(raw)[names(raw) == "TIME"] <- "AFRLT"
+  raw$DV[raw$ID == 3 & raw$EVID == 0][2] <- 5000
+  findings <- run_nmpk_checks(raw, mapping = c(TIME = "AFRLT"))
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file))
+  write_check_report(findings, file, data = raw)
+  html <- paste(readLines(file, warn = FALSE), collapse = "\n")
+  expect_match(html, "Dataset at a glance", fixed = TRUE)
+  expect_match(html, "mapping: TIME", fixed = TRUE)
 })

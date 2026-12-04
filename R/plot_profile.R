@@ -141,11 +141,13 @@ plot_subject_profile <- function(sub, subject, log_y = TRUE) {
 #' @param color_by Name of a column to colour by, `"dose"` for the subject's
 #'   first dose amount, or `""` for no colouring.
 #' @param log_y Whether to draw the concentration axis on a log scale.
+#' @param flagged Optional logical vector, one element per record of `data`;
+#'   the observations it marks are circled.
 #' @return A ggplot, or `NULL` when there is no observation to plot.
 #' @importFrom rlang .data
 #' @noRd
 plot_population_profile <- function(data, time_axis = "first", color_by = "",
-                                    log_y = TRUE) {
+                                    log_y = TRUE, flagged = NULL) {
   evid <- suppressWarnings(as.numeric(data$EVID))
   time <- suppressWarnings(as.numeric(data$TIME))
   dv <- suppressWarnings(as.numeric(data$DV))
@@ -169,6 +171,7 @@ plot_population_profile <- function(data, time_axis = "first", color_by = "",
   } else {
     NA_character_
   }
+  d$flagged <- if (is.null(flagged)) FALSE else flagged
   d <- d[evid %in% 0 & !is.na(dv) & !is.na(d$time), , drop = FALSE]
   if (log_y) {
     d <- d[d$dv > 0, , drop = FALSE]
@@ -202,9 +205,84 @@ plot_population_profile <- function(data, time_axis = "first", color_by = "",
       color = ggplot2::guide_legend(override.aes = list(alpha = 1))
     )
   }
+  if (any(d$flagged)) {
+    p <- p + ggplot2::geom_point(
+      data = d[d$flagged, , drop = FALSE],
+      shape = 21, size = 3, stroke = 1, color = "#dc2626"
+    )
+  }
   if (length(unique(d$group)) > 1) {
     p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$group), scales = "free_y")
   }
+  if (log_y) {
+    p <- p + ggplot2::scale_y_log10()
+  }
+  p
+}
+
+#' Concentration-time profiles of the subjects of a finding
+#'
+#' One panel per subject, with the records the finding flagged marked.
+#'
+#' @param data A mapped NMPK dataset, in the row order that was checked.
+#' @param ids Character vector of subject identifiers, one panel each.
+#' @param flagged_rows Row numbers of the flagged records.
+#' @param log_y Whether to draw the concentration axis on a log scale.
+#' @return A ggplot, or `NULL` when these subjects have no observation to plot.
+#' @importFrom rlang .data
+#' @noRd
+plot_finding_profiles <- function(data, ids, flagged_rows = integer(),
+                                  log_y = TRUE) {
+  data <- add_review_columns(data)
+  d <- data[as.character(data$ID) %in% ids, , drop = FALSE]
+  d$TIME <- suppressWarnings(as.numeric(d$TIME))
+  d$DV <- suppressWarnings(as.numeric(d$DV))
+  evid <- suppressWarnings(as.numeric(d$EVID))
+  d$subject <- factor(paste("Subject", d$ID), levels = paste("Subject", ids))
+  d$flagged <- d$.rowid %in% flagged_rows
+
+  obs <- d[evid %in% 0 & !is.na(d$DV) & !is.na(d$TIME), , drop = FALSE]
+  if (log_y) {
+    obs <- obs[obs$DV > 0, , drop = FALSE]
+  }
+  if (nrow(obs) == 0) {
+    return(NULL)
+  }
+  doses <- d[evid %in% c(1, 4) & !is.na(d$TIME), , drop = FALSE]
+  dose_line <- function(rows, color) {
+    ggplot2::geom_vline(
+      data = rows, ggplot2::aes(xintercept = .data$TIME),
+      linetype = "dashed", color = color
+    )
+  }
+  grouped <- length(unique(obs$.group)) > 1
+
+  p <- ggplot2::ggplot(obs, ggplot2::aes(x = .data$TIME, y = .data$DV)) +
+    dose_line(doses[!doses$flagged, , drop = FALSE], "grey70") +
+    dose_line(doses[doses$flagged, , drop = FALSE], "#dc2626")
+  p <- p + if (grouped) {
+    list(
+      ggplot2::geom_line(ggplot2::aes(color = .data$.group)),
+      ggplot2::geom_point(ggplot2::aes(color = .data$.group), size = 1.4),
+      scale_color_review(obs$.group)
+    )
+  } else {
+    list(
+      ggplot2::geom_line(color = "#0072B2"),
+      ggplot2::geom_point(color = "#0072B2", size = 1.4)
+    )
+  }
+  p <- p +
+    ggplot2::geom_point(
+      data = obs[obs$flagged, , drop = FALSE],
+      shape = 21, size = 4, stroke = 1.1, color = "#dc2626"
+    ) +
+    ggplot2::facet_wrap(
+      ggplot2::vars(.data$subject),
+      scales = "free", ncol = min(3, length(ids))
+    ) +
+    ggplot2::labs(x = "TIME", y = "DV", color = NULL) +
+    theme_review()
   if (log_y) {
     p <- p + ggplot2::scale_y_log10()
   }

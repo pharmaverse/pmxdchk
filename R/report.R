@@ -1,13 +1,19 @@
 #' Write a check report
 #'
-#' Writes the findings of [run_nmpk_checks()] to a single HTML file: how the
-#' checks were run, the findings to review, and for each one the rule that was
-#' applied, what to do about it, and the affected records and subjects. The
-#' file needs no other file and no software beyond a web browser; print it from
-#' the browser to get a PDF.
+#' Writes the findings of [run_nmpk_checks()] to a single HTML file: key figures
+#' and the outcome of the checks at a glance, the findings to review, and for
+#' each one the rule that was applied, what to do about it, and the affected
+#' records and subjects. When the dataset is given, the report also shows the
+#' concentration-time profiles of all subjects with the flagged observations
+#' marked, and the profiles of the subjects of each finding. The file needs no
+#' other file and no software beyond a web browser; print it from the browser
+#' to get a PDF.
 #'
 #' @param findings The findings returned by [run_nmpk_checks()].
 #' @param file Path of the HTML file to write.
+#' @param data The dataset that was checked, as it was passed to
+#'   [run_nmpk_checks()]. It is needed for the plots; without it the report has
+#'   none.
 #' @param title Title of the report.
 #' @param dataset Name of the dataset that was checked, shown in the report.
 #' @param detail Which checks are described in detail: `"review"` for the
@@ -19,6 +25,8 @@
 #'   by the app.
 #' @param max_rows Maximum number of rows shown per table. A longer table is
 #'   cut, and the report says so.
+#' @param max_subjects Maximum number of subjects whose profile is drawn per
+#'   finding.
 #'
 #' @return `file`, invisibly.
 #' @export
@@ -30,11 +38,13 @@
 #' file <- tempfile(fileext = ".html")
 #' write_check_report(findings, file, dataset = "adppk_corrupted")
 write_check_report <- function(findings, file,
+                               data = NULL,
                                title = "Dataset check report",
                                dataset = NULL,
                                detail = c("review", "all"),
                                triage = NULL,
-                               max_rows = 50) {
+                               max_rows = 50,
+                               max_subjects = 6) {
   detail <- match.arg(detail)
   run <- list(
     dataset = dataset,
@@ -43,7 +53,14 @@ write_check_report <- function(findings, file,
     thresholds = attr(findings, "thresholds"),
     mapping = attr(findings, "mapping")
   )
-  report <- build_check_report(findings, run, title, detail, triage, max_rows)
+  if (!is.null(data)) {
+    data <- apply_mapping(data, attr(findings, "mapping"))
+  }
+  report <- build_check_report(
+    findings, run,
+    title = title, detail = detail, triage = triage, max_rows = max_rows,
+    data = data, max_subjects = max_subjects
+  )
   htmltools::save_html(report, file)
   invisible(file)
 }
@@ -70,16 +87,22 @@ order_findings <- function(findings) {
 #' @param triage Optional data frame with `check_id`, `triage_state`, and
 #'   `triage_comment`.
 #' @param max_rows Maximum number of rows shown per table.
+#' @param data Optional mapped dataset, in the row order that was checked; the
+#'   plots are drawn from it.
+#' @param max_subjects Maximum number of subject profiles per finding.
 #' @return A tag list holding the report.
 #' @noRd
 build_check_report <- function(findings, run, title = "Dataset check report",
                                detail = "review", triage = NULL,
-                               max_rows = 50) {
+                               max_rows = 50, data = NULL, max_subjects = 6) {
   tags <- htmltools::tags
   results <- attr(findings, "results")
   findings <- findings[order_findings(findings), ]
   review <- findings$status %in% c("flag", "error")
   decision <- report_decisions(findings$check_id, triage)
+  if (!all(c("ID", "TIME", "DV", "EVID") %in% names(data))) {
+    data <- NULL
+  }
 
   listing <- data.frame(
     Check = findings$check_id,
@@ -97,7 +120,16 @@ build_check_report <- function(findings, run, title = "Dataset check report",
     listing$Comment <- decision$comment
   }
 
+  figures <- c(
+    report_counts(results),
+    "Checks run" = nrow(findings),
+    "To review" = sum(review),
+    if (!is.null(triage)) {
+      c("With a decision" = sum(decision$state[review] != "to review"))
+    }
+  )
   detailed <- findings$check_id[review | detail == "all"]
+
   htmltools::tagList(
     tags$head(
       tags$title(title),
@@ -108,22 +140,33 @@ build_check_report <- function(findings, run, title = "Dataset check report",
       tags$h1(title),
       tags$p(
         class = "muted",
-        paste0(
-          sum(review), " of ", nrow(findings), " checks to review",
-          if (!is.null(triage)) {
-            paste0(
-              ", ", sum(decision$state[review] != "to review"),
-              " with a decision"
-            )
-          },
-          "."
+        paste(
+          c(run$dataset, format(run$time, "%Y-%m-%d %H:%M")),
+          collapse = " \u00b7 "
         )
       ),
-      tags$h2("Run information"),
-      report_table(export_run_info(run, findings)),
+      tags$div(
+        class = "tiles",
+        lapply(names(figures), function(name) {
+          tags$div(
+            class = "tile",
+            tags$div(
+              class = "tile-value", format(figures[[name]], big.mark = ",")
+            ),
+            tags$div(class = "tile-label", name)
+          )
+        })
+      ),
+      report_outcome_bar(findings),
+      if (!is.null(data)) {
+        report_overview(data, results)
+      },
       tags$h2("Checks to review"),
       if (any(review)) {
-        report_table(listing[review, setdiff(names(listing), "Title")])
+        report_table(
+          listing[review, setdiff(names(listing), "Title")],
+          link_first = TRUE
+        )
       } else {
         tags$p("No check flagged this dataset.")
       },
@@ -134,11 +177,185 @@ build_check_report <- function(findings, run, title = "Dataset check report",
         i <- match(id, findings$check_id)
         report_finding(
           results[[id]],
-          if (!is.null(triage) && review[i]) decision[i, ], max_rows
+          if (!is.null(triage) && review[i]) decision[i, ],
+          max_rows, data, max_subjects
         )
       }),
       tags$h2("All checks"),
-      report_table(listing[, setdiff(names(listing), c("Decision", "Comment"))])
+      report_table(
+        listing[, setdiff(names(listing), c("Decision", "Comment"))]
+      ),
+      tags$h2("Run information"),
+      report_table(export_run_info(run, findings))
+    )
+  )
+}
+
+#' Key counts of the dataset
+#'
+#' @param results A list of `pmxdchk_check_result` objects.
+#' @return A named numeric vector (subjects, records, observations, doses), or
+#'   `NULL` when the record count check did not run.
+#' @noRd
+report_counts <- function(results) {
+  counts <- results[["CORE-STRUCT-004"]]$summary_table
+  if (is.null(counts)) {
+    return(NULL)
+  }
+  labels <- c(
+    subjects = "Subjects", records = "Records",
+    observations = "Observations", doses = "Doses"
+  )
+  stats::setNames(counts$value, unname(labels[counts$metric]))
+}
+
+#' Outcome of the checks as a proportional bar
+#'
+#' @param findings A findings tibble.
+#' @return A tag: the bar and its legend.
+#' @noRd
+report_outcome_bar <- function(findings) {
+  tags <- htmltools::tags
+  flag <- findings$status == "flag"
+  counts <- c(
+    critical = sum(flag & findings$severity == "Critical"),
+    high = sum(flag & findings$severity == "High"),
+    medium = sum(flag & findings$severity == "Medium"),
+    error = sum(findings$status == "error"),
+    pass = sum(findings$status == "pass"),
+    skip = sum(findings$status == "skip")
+  )
+  labels <- c(
+    critical = "flagged, critical", high = "flagged, high",
+    medium = "flagged, medium", error = "failed to run",
+    pass = "passed", skip = "skipped"
+  )
+  counts <- counts[counts > 0]
+  tags$div(
+    class = "outcome",
+    tags$div(
+      class = "bar",
+      lapply(names(counts), function(key) {
+        tags$span(
+          class = paste("seg", key),
+          style = sprintf("flex: %d;", counts[[key]]),
+          title = paste(counts[[key]], labels[[key]])
+        )
+      })
+    ),
+    tags$div(
+      class = "legend",
+      lapply(names(counts), function(key) {
+        tags$span(
+          tags$span(class = paste("dot", key)),
+          paste(counts[[key]], labels[[key]])
+        )
+      })
+    )
+  )
+}
+
+#' A plot as an image embedded in the report
+#'
+#' @param plot A ggplot, or `NULL`.
+#' @param width,height Size of the image in pixels.
+#' @param alt Alternative text.
+#' @return An `img` tag holding the plot, or `NULL` when there is no plot or it
+#'   cannot be drawn.
+#' @noRd
+report_plot <- function(plot, width, height, alt) {
+  if (is.null(plot)) {
+    return(NULL)
+  }
+  tryCatch(
+    suppressWarnings(htmltools::plotTag(
+      print(plot),
+      alt = alt, width = width, height = height, pixelratio = 2,
+      suppressSize = "xy",
+      attribs = list(class = "plot", style = sprintf("max-width: %dpx;", width))
+    )),
+    error = function(e) NULL
+  )
+}
+
+#' Concentration-time profiles of all subjects, for the report
+#'
+#' @param data A mapped NMPK dataset.
+#' @param results A list of `pmxdchk_check_result` objects.
+#' @return A tag list, or `NULL` when there is nothing to plot.
+#' @noRd
+report_overview <- function(data, results) {
+  tags <- htmltools::tags
+  rows <- unlist(lapply(results, function(r) r$flagged_records[[".rowid"]]))
+  plot <- tryCatch(
+    plot_population_profile(
+      data,
+      color_by = "dose", flagged = seq_len(nrow(data)) %in% rows
+    ),
+    error = function(e) NULL
+  )
+  image <- report_plot(
+    plot, 860, 400, "Concentration-time profiles of all subjects"
+  )
+  if (is.null(image)) {
+    return(NULL)
+  }
+  htmltools::tagList(
+    tags$h2("Dataset at a glance"),
+    image,
+    tags$p(
+      class = "muted",
+      "Concentration against time, one line per subject, coloured by the ",
+      "subject's first dose amount. Red circles: observations flagged by a ",
+      "check. Log scale; non-positive values are not drawn."
+    )
+  )
+}
+
+#' Profiles of the subjects of a finding, for the report
+#'
+#' @param result A `pmxdchk_check_result` object.
+#' @param data A mapped NMPK dataset, or `NULL`.
+#' @param max_subjects Maximum number of subjects drawn.
+#' @return A tag list, or `NULL` when a profile does not help or cannot be
+#'   drawn.
+#' @noRd
+report_profiles <- function(result, data, max_subjects) {
+  tags <- htmltools::tags
+  if (is.null(data) || !finding_has_profile(result)) {
+    return(NULL)
+  }
+  ids <- result_subject_ids(result)
+  shown <- ids[seq_len(min(length(ids), max_subjects))]
+  plot <- tryCatch(
+    plot_finding_profiles(data, shown, result$flagged_records[[".rowid"]]),
+    error = function(e) NULL
+  )
+  columns <- min(3, length(shown))
+  image <- report_plot(
+    plot,
+    width = 290 * columns, height = 60 + 200 * ceiling(length(shown) / columns),
+    alt = paste("Profiles of the subjects of", result$check_id)
+  )
+  if (is.null(image)) {
+    return(NULL)
+  }
+  htmltools::tagList(
+    tags$p(
+      class = "label",
+      paste0(
+        "Profiles of the affected subjects",
+        if (length(shown) < length(ids)) {
+          sprintf(" (first %d of %d)", length(shown), length(ids))
+        }
+      )
+    ),
+    image,
+    tags$p(
+      class = "muted",
+      "Red circle: flagged observation. Red dashed line: flagged dose ",
+      "record. Grey dashed line: dose. Log scale; non-positive values are ",
+      "not drawn."
     )
   )
 }
@@ -171,9 +388,12 @@ report_decisions <- function(check_id, triage) {
 #' @param decision One row of `report_decisions()`, or `NULL` to leave the
 #'   decision out.
 #' @param max_rows Maximum number of rows shown per table.
+#' @param data Optional mapped dataset for the subject profiles.
+#' @param max_subjects Maximum number of subject profiles.
 #' @return A tag.
 #' @noRd
-report_finding <- function(result, decision, max_rows) {
+report_finding <- function(result, decision, max_rows, data = NULL,
+                           max_subjects = 6) {
   tags <- htmltools::tags
   records <- result$flagged_records
   if (!is.null(records)) {
@@ -194,7 +414,8 @@ report_finding <- function(result, decision, max_rows) {
   tables <- Filter(function(t) !is.null(t) && nrow(t) > 0, tables)
 
   tags$div(
-    class = "finding",
+    class = paste("finding", tolower(result$severity), result$status),
+    id = result$check_id,
     tags$h3(result$title),
     tags$p(
       tags$code(result$check_id), " ",
@@ -221,6 +442,7 @@ report_finding <- function(result, decision, max_rows) {
     },
     tags$p(tags$span(class = "label", "What is checked"), result$rule),
     tags$p(tags$span(class = "label", "What to do"), result$guidance),
+    report_profiles(result, data, max_subjects),
     lapply(names(tables), function(name) {
       htmltools::tagList(
         tags$p(class = "label", name),
@@ -234,9 +456,11 @@ report_finding <- function(result, decision, max_rows) {
 #'
 #' @param data A data frame.
 #' @param max_rows Maximum number of rows shown.
+#' @param link_first Whether the cells of the first column link to the part
+#'   of the report with that id.
 #' @return A tag list: the table and, when rows were left out, a note.
 #' @noRd
-report_table <- function(data, max_rows = Inf) {
+report_table <- function(data, max_rows = Inf, link_first = FALSE) {
   tags <- htmltools::tags
   data <- signif_doubles(as.data.frame(data, check.names = FALSE))
   shown <- data[seq_len(min(nrow(data), max_rows)), , drop = FALSE]
@@ -246,7 +470,12 @@ report_table <- function(data, max_rows = Inf) {
     x
   })
   rows <- lapply(seq_len(nrow(shown)), function(i) {
-    tags$tr(lapply(shown, function(column) tags$td(column[[i]])))
+    cells <- lapply(shown, function(column) tags$td(column[[i]]))
+    if (link_first) {
+      id <- shown[[1]][i]
+      cells[[1]] <- tags$td(tags$a(href = paste0("#", id), id))
+    }
+    tags$tr(unname(cells))
   })
   htmltools::tagList(
     tags$table(
@@ -276,11 +505,34 @@ report_css <- function() {
     "  border-bottom: 1px solid #d9dee3; }",
     "h3 { font-size: 15px; margin: 0 0 4px; }",
     "p { margin: 6px 0; }",
+    "a { color: #0b5cad; text-decoration: none; }",
     ".muted { color: #66717d; }",
     ".label { display: block; font-size: 11px; font-weight: 600;",
     "  letter-spacing: .04em; text-transform: uppercase; color: #66717d; }",
-    ".finding { border: 1px solid #d9dee3; border-radius: 6px;",
-    "  padding: 14px 16px; margin: 12px 0; }",
+    ".tiles { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }",
+    ".tile { flex: 1 1 110px; box-sizing: border-box; padding: 10px 14px;",
+    "  border: 1px solid #d9dee3; border-radius: 6px; }",
+    ".tile-value { font-size: 22px; font-weight: 600; }",
+    ".tile-label { font-size: 12px; color: #66717d; }",
+    ".bar { display: flex; height: 14px; border-radius: 7px;",
+    "  overflow: hidden; }",
+    ".legend { display: flex; flex-wrap: wrap; gap: 4px 16px;",
+    "  margin-top: 6px; font-size: 12px; color: #48525c; }",
+    ".dot { display: inline-block; width: 10px; height: 10px;",
+    "  border-radius: 5px; margin-right: 5px; }",
+    ".critical.seg, .critical.dot, .error.seg, .error.dot {",
+    "  background: #d64545; }",
+    ".high.seg, .high.dot { background: #e8a33d; }",
+    ".medium.seg, .medium.dot { background: #8a97a5; }",
+    ".pass.seg, .pass.dot { background: #4caf7d; }",
+    ".skip.seg, .skip.dot { background: #d9dee3; }",
+    "img.plot { display: block; width: 100%; height: auto; margin: 6px 0; }",
+    ".finding { border: 1px solid #d9dee3; border-left: 4px solid #8a97a5;",
+    "  border-radius: 6px; padding: 14px 16px; margin: 12px 0; }",
+    ".finding.critical.flag, .finding.error { border-left-color: #d64545; }",
+    ".finding.high.flag { border-left-color: #e8a33d; }",
+    ".finding.pass { border-left-color: #4caf7d; }",
+    ".finding.skip { border-left-color: #d9dee3; }",
     ".decision { background: #f3f5f7; border-radius: 4px; padding: 6px 10px; }",
     ".badge { display: inline-block; font-size: 12px; padding: 0 8px;",
     "  border-radius: 10px; border: 1px solid #c5ccd3; background: #f3f5f7; }",
@@ -298,7 +550,10 @@ report_css <- function() {
     "th:first-child, td:first-child { white-space: nowrap; }",
     "code { font-size: 12px; color: #48525c; }",
     "@media print { .report { max-width: none; padding: 0; }",
-    "  .finding { break-inside: avoid; } h2 { break-after: avoid; } }",
+    "  .finding, .tile, img.plot { break-inside: avoid; }",
+    "  h2 { break-after: avoid; }",
+    "  .seg, .dot, .badge, th { print-color-adjust: exact;",
+    "    -webkit-print-color-adjust: exact; } }",
     sep = "\n"
   )
 }
