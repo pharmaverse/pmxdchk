@@ -38,6 +38,15 @@
   `study_type` is not given, so the conditional checks run by default; it ran
   only the general checks before. The types used are returned in the
   `"study_type"` attribute.
+* New `write_check_report()` writes the findings to a single HTML file: key
+  figures and the outcome of the checks, the checks to review, the rule,
+  guidance, and affected records and subjects of each one, and the run
+  information. With `data`, it also draws the concentration-time profiles
+  of all subjects with the flagged observations marked, and the profiles of
+  the subjects of each finding. It needs no pandoc or LaTeX; print the file
+  from a browser to get a PDF.
+* `run_nmpk_checks()` also returns the thresholds, the mapping, and the time
+  of the run as attributes of the findings.
 * `guess_mapping()` is exported: it proposes the mapping from CDISC ADPPK and
   other common column names to the NONMEM names, as the app does.
 * Findings have a `unit` column that states what `n_flagged` counts (records,
@@ -74,6 +83,9 @@
   with a different number of fields than the header raise a warning.
 * Files up to 500 MB can be uploaded (previously 5 MB); set
   `options(shiny.maxRequestSize = )` before `run_app()` for another limit.
+* New Report tab: downloads the check report with the plots and the review
+  decisions and comments, for the findings to review or for every check
+  that ran.
 * Checks do not run while a threshold is empty or negative.
 * Running the checks again keeps the decision on every finding that did not
   change and the comment on every finding still to review; it cleared all of

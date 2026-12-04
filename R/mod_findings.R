@@ -122,7 +122,7 @@ export_finding_tables <- function(results) {
 #' How a set of findings was produced
 #'
 #' @param run A list with `dataset`, `time`, `study_type`, `thresholds`, and
-#'   `mapping`.
+#'   `mapping`; an element that is `NULL` is left out.
 #' @param findings The findings tibble of that run.
 #' @return A tibble with columns `item` and `value`.
 #' @noRd
@@ -131,18 +131,22 @@ export_run_info <- function(run, findings) {
     as.character(getNamespaceVersion("pmxdchk")),
     error = function(e) NA_character_
   )
+  prefixed <- function(x, prefix) {
+    stats::setNames(
+      vapply(x, format, character(1)), paste(prefix, names(x))[seq_along(x)]
+    )
+  }
   info <- c(
     "dataset" = run$dataset,
     "run time" = format(run$time, "%Y-%m-%d %H:%M:%S %Z"),
     "pmxdchk version" = version,
-    "study type" = paste(run$study_type, collapse = ", "),
+    "study type" = if (!is.null(run$study_type)) {
+      paste(run$study_type, collapse = ", ")
+    },
     "checks run" = nrow(findings),
     "checks to review" = sum(findings$status %in% c("flag", "error")),
-    stats::setNames(
-      vapply(run$thresholds, format, character(1)),
-      paste("threshold:", names(run$thresholds))
-    ),
-    stats::setNames(run$mapping, paste("mapping:", names(run$mapping)))
+    prefixed(run$thresholds, "threshold:"),
+    prefixed(run$mapping, "mapping:")
   )
   tibble::tibble(item = names(info), value = unname(info))
 }
@@ -272,8 +276,10 @@ mod_findings_ui <- function(id) {
 #'   flagged records are exported with its columns.
 #' @param run_r A reactive returning how the findings were produced, see
 #'   `export_run_info()`.
-#' @return A reactive that changes to `list(check_id, subject, time)` each time
-#'   the user asks to open the profile browser from a finding.
+#' @return A list of two reactives: `to_profiles` changes to
+#'   `list(check_id, subject, time)` each time the user asks to open the profile
+#'   browser from a finding; `triage` returns the review decisions as a data
+#'   frame with `check_id`, `triage_state`, and `triage_comment`.
 #' @noRd
 mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
                                 run_r = reactive(NULL)) {
@@ -310,9 +316,7 @@ mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
     findings <- reactive({
       req(results_r())
       df <- results_r()
-      st <- match(df$status, c("flag", "error", "skip", "pass"))
-      sev <- match(df$severity, c("Critical", "High", "Medium"))
-      df[order(st, sev, df$check_id), ]
+      df[order_findings(df), ]
     })
 
     listed <- reactive({
@@ -627,6 +631,11 @@ mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
       }
     )
 
-    reactive(to_profiles())
+    list(
+      to_profiles = reactive(to_profiles()),
+      triage = reactive(
+        export()[, c("check_id", "triage_state", "triage_comment")]
+      )
+    )
   })
 }

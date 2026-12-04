@@ -40,7 +40,8 @@ run_app()
 2. **Overview** — counts, concentration-time profiles of all subjects, dose levels, and missing values.
 3. **Findings** — the checks to review, most severe first. Each shows its rule, the affected records, the profile of each affected subject, and what to do. A decision stays in place when the checks are run again and the finding has not changed. Four CSV exports: the findings with decisions and comments, the flagged records with the columns of the uploaded file, the subject and summary tables, and the run information (dataset, time, package version, study type, thresholds, mapping).
 4. **Profiles** — any subject's profile and records, with flagged records marked.
-5. **Check library** — every check and its rule.
+5. **Report** — one HTML file with the key figures, the concentration-time profiles with the flagged observations marked, the findings with your decisions, and the detail of each finding with the profiles of its subjects. Print it from the browser to get a PDF.
+6. **Check library** — every check and its rule.
 
 The app runs locally: your data stay on your machine.
 
@@ -55,6 +56,12 @@ mapping <- guess_mapping(names(adppk_corrupted))
 # The study type is inferred from the data unless `study_type` is given
 findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
 findings[findings$status == "flag", c("check_id", "severity", "message")]
+
+# A report of the findings, as one HTML file; `data` adds the plots
+write_check_report(
+  findings, "check_report.html",
+  data = adppk_corrupted, dataset = "adppk_corrupted"
+)
 
 # The rule and guidance of every check
 check_catalogue()
@@ -72,7 +79,6 @@ The package website is at **<https://pharmaverse.github.io/pmxdchk/>**:
 
 ## Not yet available
 
-- PDF or HTML check reports.
 - Reading SAS transport (`.xpt`) files.
 - Reconciliation against source ADaM / SDTM datasets (checklist items `CORE-SRC-*`).
 

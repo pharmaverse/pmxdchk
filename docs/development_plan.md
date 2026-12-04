@@ -74,7 +74,8 @@ checklist; it is the single biggest practicality win for "review".)
 ### 3.4 Reports & export
 - **CSV export** of flagged records and the triaged findings list — the daily
   hand-off to programmers.
-- **PDF report** (`inst/report_templates/check_report.Rmd`) for archiving:
+- **HTML report** (`write_check_report()`, built in R without pandoc or LaTeX;
+  printed to PDF from the browser) for archiving:
   sectioned by domain, ordered by severity, with flagged-record tables.
 - **Audit trail** embedded in both: checks run, thresholds used, package
   version, timestamp, source file name (supports the checklist's ICH E9/E6
@@ -225,8 +226,8 @@ selection gated by inferred study type.
 `source` (SRC-001..005): second dataset upload (ADSL/ADPC/ADEX...) and
 reconciliation. Depends on Phase 1 SRC-000 role detection.
 
-### Phase 5 — PDF report polish
-`mod_report` + `check_report.Rmd`: user selects checks to include → render PDF
+### Phase 5 — Check report
+`mod_report` + `R/report.R`: user selects checks to include → write HTML
 with the audit trail (§3.4). (Interactive triage and CSV export already exist
 from Phase 2; this phase is archival reporting.)
 

@@ -31,10 +31,12 @@ conditional checks. When \code{NULL} (the default), the types found by
 \value{
 A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
 \code{severity}, \code{status}, \code{n_flagged}, \code{unit} (what \code{n_flagged} counts, for
-example \code{"record"} or \code{"subject"}), \code{message}. The study types used are
-attached as the \code{"study_type"} attribute, and the full result of each
-check (its flagged records, subject list, and summary table) as the
-\code{"results"} attribute, a list named by check ID.
+example \code{"record"} or \code{"subject"}), \code{message}. How the checks were run is
+attached as the attributes \code{"study_type"}, \code{"thresholds"}, \code{"mapping"},
+and \code{"run_time"}, and the full result of each check (its flagged records,
+subject list, and summary table) as the \code{"results"} attribute, a list
+named by check ID. \code{\link[=write_check_report]{write_check_report()}} turns the findings into a
+report.
 }
 \description{
 Headless entry point and the same path the Shiny app uses. Applies the
