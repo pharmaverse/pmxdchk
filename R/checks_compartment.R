@@ -78,10 +78,11 @@ check_cmp_dvid_analyte <- function(data, thresholds) {
 #' CORE-CMP-003: Concentration magnitude review across DVID
 #'
 #' Compares median log-concentration across DVID groups and flags when the
-#' groups differ by more than ~1000-fold, for scientist review.
+#' groups differ by more than `thresholds$analyte_magnitude_fold`, for
+#' scientist review.
 #'
 #' @param data A mapped NMPK dataset.
-#' @param thresholds A thresholds list (unused).
+#' @param thresholds A thresholds list; uses `analyte_magnitude_fold`.
 #' @return A partial check result.
 #' @importFrom stats median
 #' @noRd
@@ -101,15 +102,92 @@ check_cmp_magnitude <- function(data, thresholds) {
   summary <- tibble::tibble(
     DVID = names(med), median_log_dv = round(as.numeric(med), 3)
   )
-  if (diff(range(med)) > log(1000)) {
+  fold <- thresholds$analyte_magnitude_fold
+  if (diff(range(med)) > log(fold)) {
     return(result_flag(
-      message = "Concentration magnitude differs > 1000x across DVID groups.",
+      message = paste0(
+        "Concentration magnitude differs more than ", fold,
+        "-fold across DVID groups."
+      ),
       n_flagged = length(med),
       summary_table = summary
     ))
   }
   result_pass(
-    "Concentration magnitudes across DVID groups are within ~1000x.",
+    paste0(
+      "Concentration magnitudes across DVID groups are within ", fold,
+      "-fold."
+    ),
     summary_table = summary
   )
+}
+
+#' Register the compartment checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_compartment_checks <- function() {
+  register_check(
+    id = "CORE-CMP-001",
+    fn = check_cmp_cmt,
+    title = "CMT Basic Consistency",
+    domain = "compartment",
+    severity = "Medium",
+    profile = FALSE,
+    min_vars = "EVID",
+    rule = paste0(
+      "When CMT is populated on some records, flags records where it is ",
+      "missing. The summary shows CMT by event type."
+    ),
+    guidance = paste0(
+      "Populate CMT on every record; NONMEM otherwise applies the default ",
+      "compartment."
+    )
+  )
+
+  register_check(
+    id = "CORE-CMP-002",
+    fn = check_cmp_dvid_analyte,
+    title = "DVID and Analyte Internal Consistency",
+    domain = "compartment",
+    severity = "High",
+    profile = FALSE,
+    unit = "DVID",
+    min_vars = "DVID",
+    requires = "CORE-OBS-001",
+    rule = paste0(
+      "Each DVID must map to exactly one analyte label (PARAM, PARAMCD, ",
+      "or ANALYTE)."
+    ),
+    guidance = paste0(
+      "Correct the DVID coding so that one identifier never mixes ",
+      "analytes."
+    )
+  )
+
+  register_check(
+    id = "CORE-CMP-003",
+    fn = check_cmp_magnitude,
+    title = "Concentration Magnitude Review Across DVID",
+    domain = "compartment",
+    severity = "Medium",
+    profile = FALSE,
+    unit = "DVID group",
+    min_vars = c("DVID", "DV", "MDV"),
+    requires = c("CORE-CMP-002", "CORE-OBS-005"),
+    rule = paste0(
+      "Compares the median concentration between DVID groups and flags a ",
+      "difference of more than the analyte magnitude ratio set in ",
+      "Settings (default 1000-fold)."
+    ),
+    guidance = paste0(
+      "Large differences can be real (parent versus metabolite) or a unit ",
+      "mismatch between analytes. Confirm the units."
+    )
+  )
+
+  invisible(NULL)
 }

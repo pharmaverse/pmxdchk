@@ -7,13 +7,14 @@
 check_catalogue()
 }
 \value{
-A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
-\code{severity}, \code{needs} (the variables without which the check is skipped),
-\code{rule}, \code{guidance}.
+A tibble with one row per entry: \code{check_id}, \code{title}, \code{domain},
+\code{kind} (\code{"check"} or \code{"summary"}), \code{severity}, \code{needs} (the variables
+without which the entry is skipped), \code{rule}, \code{guidance}.
 }
 \description{
 Lists every check the package runs, with the rule it applies and what to do
-when it flags.
+when it flags, and the summaries that describe the dataset without
+flagging anything.
 }
 \examples{
 check_catalogue()

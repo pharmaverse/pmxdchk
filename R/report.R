@@ -57,7 +57,7 @@ write_check_report <- function(findings, file,
 #' @noRd
 order_findings <- function(findings) {
   order(
-    match(findings$status, c("flag", "error", "skip", "pass")),
+    match(findings$status, c("flag", "error", "skip", "pass", "info")),
     match(findings$severity, c("Critical", "High", "Medium")),
     findings$check_id
   )
@@ -96,10 +96,7 @@ build_check_report <- function(findings, title = "Dataset check report",
     Check = findings$check_id,
     Title = findings$title,
     Severity = findings$severity,
-    Result = ifelse(
-      findings$status == "flag",
-      flagged_label(findings$n_flagged, findings$unit), findings$status
-    ),
+    Result = result_label(findings$status, findings$n_flagged, findings$unit),
     Finding = findings$message,
     stringsAsFactors = FALSE
   )
@@ -110,7 +107,7 @@ build_check_report <- function(findings, title = "Dataset check report",
 
   figures <- c(
     report_counts(results),
-    "Checks run" = nrow(findings),
+    "Checks run" = sum(findings$kind == "check"),
     "To review" = sum(review),
     if (!is.null(triage)) {
       c("With a decision" = sum(decision$state[review] != "to review"))
@@ -169,7 +166,7 @@ build_check_report <- function(findings, title = "Dataset check report",
           max_rows, data, max_subjects
         )
       }),
-      tags$h2("All checks"),
+      tags$h2("All checks and summaries"),
       report_table(
         listing[, setdiff(names(listing), c("Decision", "Comment"))]
       ),
@@ -211,7 +208,7 @@ report_outcome_bar <- function(findings) {
     medium = sum(flag & findings$severity == "Medium"),
     error = sum(findings$status == "error"),
     pass = sum(findings$status == "pass"),
-    skip = sum(findings$status == "skip")
+    skip = sum(findings$status == "skip" & findings$kind == "check")
   )
   labels <- c(
     critical = "flagged, critical", high = "flagged, high",
@@ -313,7 +310,7 @@ report_profiles <- function(result, data, max_subjects) {
   if (is.null(data) || !finding_has_profile(result)) {
     return(NULL)
   }
-  ids <- result_subject_ids(result)
+  ids <- result$subjects
   shown <- ids[seq_len(min(length(ids), max_subjects))]
   plot <- tryCatch(
     plot_finding_profiles(data, shown, result$flagged_records[[".rowid"]]),
@@ -385,10 +382,7 @@ report_finding <- function(result, decision, max_rows, data = NULL,
   tags <- htmltools::tags
   records <- result$flagged_records
   if (!is.null(records)) {
-    keep <- c(
-      "ID", diagnostic_columns(),
-      "TIME", "NTIME", "EVID", "MDV", "DV", "AMT", "CMT", "DVID", "OCC"
-    )
+    keep <- c("ID", result$detail_columns, review_columns()[1:9])
     records <- cbind(
       row = records$.rowid,
       as.data.frame(records[, intersect(keep, names(records)), drop = FALSE])
@@ -416,7 +410,7 @@ report_finding <- function(result, decision, max_rows, data = NULL,
         if (result$status == "flag") {
           paste(flagged_label(result$n_flagged, result$unit), "flagged")
         } else {
-          result$status
+          result_label(result$status, result$n_flagged, result$unit)
         }
       )
     ),

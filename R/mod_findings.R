@@ -1,44 +1,41 @@
-#' Columns that checks add to their flagged records
-#'
-#' @return A character vector of column names.
-#' @noRd
-diagnostic_columns <- function() {
-  c(
-    "issue", "duplicate_type", "pct_of_cmax", "time_difference",
-    "dose_normalized_dv"
-  )
-}
-
 #' Order the columns of a flagged-records table for review
 #'
-#' Puts the subject, the diagnostic columns added by checks, and the key NONMEM
-#' variables first; drops internal bookkeeping columns.
+#' Puts the subject, the columns the check added, and the key NONMEM variables
+#' first; drops internal bookkeeping columns.
 #'
-#' @param records A data frame of flagged records.
-#' @return The data frame with reordered columns.
+#' @param result A `pmxdchk_check_result` object with flagged records.
+#' @return Its flagged records with reordered columns.
 #' @noRd
-order_record_columns <- function(records) {
-  front <- c(
-    "ID", diagnostic_columns(),
-    "STUDYID", "TIME", "NTIME", "EVID", "MDV", "DV", "AMT",
-    "CMT", "DVID", "OCC", "RATE", "DUR", "SS", "ADDL", "II"
-  )
+order_record_columns <- function(result) {
+  records <- result$flagged_records
+  front <- c("ID", result$detail_columns, "STUDYID", review_columns())
   cols <- grep("^\\.", names(records), value = TRUE, invert = TRUE)
   records[, c(intersect(front, cols), setdiff(cols, front)), drop = FALSE]
 }
 
 #' Whether a concentration-time profile helps review a finding
 #'
-#' True for findings that point at individual records, and for subject-level
-#' findings about dosing or observations.
+#' True for a flagged finding about subjects whose check states that a profile
+#' helps.
 #'
 #' @param result A `pmxdchk_check_result` object.
 #' @return A logical scalar.
 #' @noRd
 finding_has_profile <- function(result) {
-  pk_domain <- result$domain %in% c("dosing", "observations")
-  result$status == "flag" && length(result_subject_ids(result)) > 0 &&
-    (!is.null(result$flagged_records) || pk_domain)
+  result$status == "flag" && result$profile && length(result$subjects) > 0
+}
+
+#' What the result of a check or summary is shown as
+#'
+#' @param status,n_flagged,unit Columns of a findings tibble.
+#' @return A character vector: the count for a flag, `"summary"` for a
+#'   summary, otherwise the status.
+#' @noRd
+result_label <- function(status, n_flagged, unit) {
+  ifelse(
+    status == "flag", flagged_label(n_flagged, unit),
+    ifelse(status == "info", "summary", status)
+  )
 }
 
 #' Count of flagged items with what was counted
@@ -77,26 +74,28 @@ unchanged_findings <- function(old, new) {
 #'
 #' @param findings The findings of [run_nmpk_checks()].
 #' @return A tibble of character columns: `check_id`, `dataset_row`, the
-#'   diagnostic columns added by the checks, then the columns of the dataset
-#'   as it was given.
+#'   columns the checks added, then the columns of the dataset as it was
+#'   given.
 #' @noRd
 export_flagged_records <- function(findings) {
   raw <- attr(findings, "dataset")$raw
-  rows <- lapply(attr(findings, "results"), function(r) {
+  results <- attr(findings, "results")
+  details <- unique(unlist(lapply(results, function(r) r$detail_columns)))
+  rows <- lapply(results, function(r) {
     fr <- r$flagged_records
     if (is.null(fr) || nrow(fr) == 0) {
       return(NULL)
     }
     out <- suppressMessages(dplyr::bind_cols(
       check_id = r$check_id, dataset_row = fr$.rowid,
-      fr[, intersect(names(fr), diagnostic_columns()), drop = FALSE],
+      fr[, r$detail_columns, drop = FALSE],
       raw[fr$.rowid, , drop = FALSE]
     ))
     out[] <- lapply(out, as.character)
     out
   })
   dplyr::relocate(
-    dplyr::bind_rows(rows), dplyr::any_of(diagnostic_columns()),
+    dplyr::bind_rows(rows), dplyr::any_of(details),
     .after = dplyr::any_of("dataset_row")
   )
 }
@@ -149,7 +148,7 @@ export_run_info <- function(findings) {
     "study type" = if (!is.null(study_type)) {
       paste(study_type, collapse = ", ")
     },
-    "checks run" = nrow(findings),
+    "checks run" = sum(findings$kind == "check"),
     "checks to review" = sum(findings$status %in% c("flag", "error")),
     prefixed(attr(findings, "thresholds"), "threshold:"),
     prefixed(dataset$mapping, "mapping:")
@@ -180,9 +179,7 @@ findings_list <- function(df, states) {
       df$title, df$check_id
     ),
     severity = df$severity,
-    result = ifelse(
-      df$status == "flag", flagged_label(df$n_flagged, df$unit), df$status
-    ),
+    result = result_label(df$status, df$n_flagged, df$unit),
     triage = ifelse(needs_review, unname(labels[state]), ""),
     status = df$status,
     stringsAsFactors = FALSE
@@ -334,8 +331,10 @@ mod_findings_server <- function(id, results_r) {
         choiceNames = c(
           sprintf("To review (%d)", n_review),
           sprintf(
-            "All checks (%d): %d passed, %d skipped",
-            nrow(df), sum(df$status == "pass"), sum(df$status == "skip")
+            "All (%d): %d passed, %d skipped, %d summaries",
+            nrow(df), sum(df$status == "pass"),
+            sum(df$status == "skip" & df$kind == "check"),
+            sum(df$kind == "summary")
           )
         ),
         choiceValues = c("review", "all"),
@@ -484,6 +483,7 @@ mod_findings_server <- function(id, results_r) {
               paste(flagged_label(r$n_flagged, r$unit), "flagged"), "danger"
             ),
             pass = ui_badge("pass", "success"),
+            info = ui_badge("summary", "info"),
             ui_badge(r$status, "secondary")
           ),
           tags$code(class = "text-body-secondary ms-1", r$check_id)
@@ -492,7 +492,7 @@ mod_findings_server <- function(id, results_r) {
       )
     })
 
-    affected <- reactive(result_subject_ids(selected_result()))
+    affected <- reactive(selected_result()$subjects)
 
     output$detail_body <- renderUI({
       req(results_r(), selected())
@@ -580,7 +580,7 @@ mod_findings_server <- function(id, results_r) {
       })
     }
     output$tbl_records <- detail_table(function(r) {
-      if (!is.null(r$flagged_records)) order_record_columns(r$flagged_records)
+      if (!is.null(r$flagged_records)) order_record_columns(r)
     })
     output$tbl_summary <- detail_table(function(r) r$summary_table)
     output$tbl_subjects <- detail_table(function(r) r$subject_list)

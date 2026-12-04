@@ -87,3 +87,13 @@ test_that("triage decisions survive a re-run that leaves the finding as is", {
     }
   )
 })
+
+test_that("the settings return every threshold, percentages as fractions", {
+  shiny::testServer(mod_settings_server, {
+    expect_equal(session$returned(), default_thresholds())
+    session$setInputs(predose_cmax_frac = 10, study_median_fold = 3)
+    expect_equal(session$returned()$predose_cmax_frac, 0.1)
+    expect_equal(session$returned()$study_median_fold, 3)
+    expect_equal(session$returned()$outlier_nmad, 5)
+  })
+})

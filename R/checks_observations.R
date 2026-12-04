@@ -94,7 +94,8 @@ check_obs_predose <- function(data, thresholds) {
 #' nominal time (analyte / compartment only when no nominal time is mapped),
 #' using `thresholds$outlier_nmad`. Concentrations are divided by the subject's
 #' reference dose (see `reference_dose()`) so that dose levels are comparable;
-#' observations without one are then left out. Groups with fewer than five
+#' observations without one are then left out. Groups with fewer than
+#' `thresholds$outlier_min_n`
 #' observations are not assessed.
 #'
 #' @param data A mapped NMPK dataset.
@@ -113,7 +114,7 @@ check_obs_outliers <- function(data, thresholds) {
     dv <- dv / dose
     obs <- obs[!is.na(dv[obs])]
   }
-  if (length(obs) < 5) {
+  if (length(obs) < thresholds$outlier_min_n) {
     return(result_skip(
       "Too few quantifiable observations for outlier detection."
     ))
@@ -125,7 +126,7 @@ check_obs_outliers <- function(data, thresholds) {
     grp <- paste(grp, data$NTIME)
   }
   flagged <- unlist(lapply(split(obs, grp[obs]), function(i) {
-    if (length(i) < 5) {
+    if (length(i) < thresholds$outlier_min_n) {
       return(integer())
     }
     i[robust_outliers(log(dv[i]), thresholds$outlier_nmad)]
@@ -292,4 +293,140 @@ check_obs_min_records <- function(data, thresholds) {
     n_flagged = nrow(bad),
     subject_list = tibble::as_tibble(bad)
   )
+}
+
+#' Register the observations checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_observations_checks <- function() {
+  register_check(
+    id = "CORE-OBS-001",
+    fn = check_obs_mdv_dv,
+    title = "MDV and DV Consistency",
+    domain = "observations",
+    severity = "Critical",
+    min_vars = c("EVID", "MDV", "DV"),
+    requires = "CORE-STRUCT-001",
+    rule = paste0(
+      "Flags MDV = 0 with a missing DV, observation records with MDV = 1 ",
+      "that still carry a non-zero DV, and dose records (EVID 1 or 4) ",
+      "that carry a non-zero DV or MDV = 0."
+    ),
+    guidance = paste0(
+      "Set MDV = 1 wherever DV must be ignored, and remove DV from dose ",
+      "records. NONMEM requires MDV = 1 on dose records."
+    )
+  )
+
+  register_check(
+    id = "CORE-OBS-005",
+    fn = check_obs_outliers,
+    title = "Concentration Outlier Detection",
+    domain = "observations",
+    severity = "High",
+    min_vars = c("EVID", "MDV", "DV"),
+    requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
+    rule = paste0(
+      "Among quantifiable observations with the same nominal time and ",
+      "analyte or compartment (or analyte only when no nominal time is ",
+      "mapped), flags log concentrations more than the outlier cutoff ",
+      "(robust |z|) from the group median. Concentrations are first ",
+      "divided by the amount of the subject's most recent dose, so that ",
+      "dose levels are comparable; observations of subjects without a ",
+      "dose record are not assessed."
+    ),
+    guidance = paste0(
+      "Open the subject in Profiles. Check units, sample swaps, and ",
+      "dosing history before excluding anything; an outlier is a prompt ",
+      "for review, not proof of error. When every observation of a ",
+      "subject is flagged, check the dose amount first (CORE-DOSE-002): ",
+      "concentrations are compared per unit of dose."
+    )
+  )
+
+  register_check(
+    id = "CORE-OBS-004",
+    fn = check_obs_predose,
+    title = "Predose Concentration Descriptive Review",
+    domain = "observations",
+    severity = "Medium",
+    min_vars = c("ID", "TIME", "EVID", "MDV", "DV"),
+    requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
+    rule = paste0(
+      "Flags a quantifiable observation taken at or before the subject's ",
+      "first dose whose concentration exceeds the predose cutoff (default ",
+      "5%) of that subject's highest post-dose concentration."
+    ),
+    guidance = paste0(
+      "Check for carryover from a previous period, a wrong sample time, ",
+      "or a sample swap. Bioequivalence guidance uses the same 5% of Cmax ",
+      "criterion."
+    )
+  )
+
+  register_check(
+    id = "CORE-OBS-002",
+    fn = check_obs_blq_consistency,
+    title = "BLQ/CENS/LLOQ Internal Consistency",
+    domain = "observations",
+    severity = "Critical",
+    min_vars = c("DV", "MDV"),
+    requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
+    rule = paste0(
+      "BLQ or CENS marks a record as below the limit of quantification ",
+      "(CENS is the censoring indicator used by likelihood-based BLQ ",
+      "methods such as M3). Flags marked records whose DV is above LLOQ, ",
+      "and unmarked observations with MDV = 0 whose DV is below LLOQ."
+    ),
+    guidance = paste0(
+      "Correct the BLQ flag, DV, or LLOQ so they agree with the ",
+      "bioanalytical report."
+    )
+  )
+
+  register_check(
+    id = "CORE-OBS-003",
+    fn = check_obs_blq_middle,
+    title = "BLQ in Middle of Profile",
+    domain = "observations",
+    severity = "Medium",
+    min_vars = c("ID", "TIME", "DV"),
+    requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
+    rule = paste0(
+      "Flags a BLQ observation that has a quantifiable observation both ",
+      "before and after it within the same subject, analyte, and dosing ",
+      "interval. Trough samples before the next dose are not flagged."
+    ),
+    guidance = paste0(
+      "Review the profile. An isolated BLQ between quantifiable samples ",
+      "may be a sample swap or assay issue; decide how to handle it and ",
+      "document the decision."
+    )
+  )
+
+  register_check(
+    id = "CORE-OBS-006",
+    fn = check_obs_min_records,
+    title = "Minimum Quantifiable PK Records Per Subject or Occasion",
+    domain = "observations",
+    severity = "Medium",
+    unit = "subject",
+    min_vars = c("ID", "EVID", "MDV", "DV"),
+    requires = "CORE-OBS-001",
+    rule = paste0(
+      "Flags subjects, or subject-occasions when OCC exists, with fewer ",
+      "quantifiable observations (MDV = 0, non-missing DV) than the ",
+      "minimum set in Settings."
+    ),
+    guidance = paste0(
+      "Decide whether these subjects carry enough information to keep in ",
+      "the analysis."
+    )
+  )
+
+  invisible(NULL)
 }

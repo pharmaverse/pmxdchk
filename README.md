@@ -9,7 +9,7 @@
 
 `pmxdchk` is an open-source R package (part of the [pharmaverse](https://pharmaverse.org/)) for checking the quality of NONMEM-style and ADPPK pharmacometric datasets before modeling. It provides:
 
-- **42 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies. Each check states the rule it applies and what to do when it flags, and decides from the data whether it applies.
+- **38 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies, and 4 summaries that describe the dataset. Each check states the rule it applies and what to do when it flags, and decides from the data whether it applies.
 - **A Shiny app** to load a dataset, look at it, work through the findings with the affected records and subject profiles next to each one, record a decision per finding, and export the results.
 - **A headless entry point**, `run_nmpk_checks()`, that runs the same checks from a script.
 
@@ -85,7 +85,7 @@ devtools::load_all()
 devtools::test()
 ```
 
-The package is a [golem](https://thinkr-open.github.io/golem/) application. Each check domain has a `R/checks_<domain>.R` file of pure functions with matching tests in `tests/testthat/`; checks are registered, with their rule and guidance, in `R/check_registry.R`. The Shiny modules are in `R/mod_*.R`.
+The package is a [golem](https://thinkr-open.github.io/golem/) application. Each check domain has a `R/checks_<domain>.R` file of pure functions with matching tests in `tests/testthat/`; each file also registers its checks, with their rule, guidance, and the variables they need. The thresholds are declared in `threshold_specs()`. The Shiny modules are in `R/mod_*.R`.
 
 `dev/make_shinylive.R` builds a browser-only copy of the app (WebAssembly, no server) for static hosting. The `pkgdown` workflow builds the website and this demo and publishes both to GitHub Pages, the demo under `/demo/`.
 

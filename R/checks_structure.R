@@ -282,3 +282,171 @@ check_struct_id_contiguous <- function(data, thresholds) {
     )
   )
 }
+
+#' Register the structure checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_structure_checks <- function() {
+  register_check(
+    id = "CORE-STRUCT-001",
+    fn = check_struct_core_variables,
+    title = "Core NONMEM Variable Presence",
+    domain = "structure",
+    severity = "Critical",
+    profile = FALSE,
+    unit = "variable",
+    min_vars = character(),
+    rule = paste0(
+      "ID, TIME, EVID, MDV, DV, and AMT must all be present after ",
+      "variable mapping."
+    ),
+    guidance = paste0(
+      "Map the missing variable on the Data tab, or add it to the ",
+      "dataset. Checks that need it are skipped until then."
+    )
+  )
+
+  register_check(
+    id = "CORE-STRUCT-002",
+    fn = check_struct_numeric_parsable,
+    title = "Variable Type and Numeric Parsability",
+    domain = "structure",
+    severity = "Critical",
+    profile = FALSE,
+    unit = "value",
+    min_vars = character(),
+    rule = paste0(
+      "ID, TIME, NTIME, EVID, MDV, DV, AMT, RATE, DUR, II, ADDL, SS, CMT, ",
+      "and DVID must contain only values that parse as numbers. NONMEM ",
+      "cannot read character values in these items."
+    ),
+    guidance = paste0(
+      "Look for text placeholders such as 'BLQ' or '<LLOQ' and for ",
+      "character subject identifiers. Recode them to numeric values; map ",
+      "a numeric ID rather than USUBJID."
+    )
+  )
+
+  register_check(
+    id = "CORE-STRUCT-003",
+    fn = check_struct_evid_validity,
+    title = "EVID Value Validity",
+    domain = "structure",
+    severity = "Critical",
+    min_vars = "EVID",
+    rule = paste0(
+      "EVID must be 0 (observation), 1 (dose), 2 (other), 3 (reset), or 4 ",
+      "(reset and dose). Missing EVID is also flagged."
+    ),
+    guidance = paste0(
+      "Correct the event type in the dataset programming; other values ",
+      "make NONMEM stop or misread the record."
+    )
+  )
+
+  register_check(
+    id = "CORE-STRUCT-004",
+    fn = check_struct_record_counts,
+    title = "Observed Record and Dose Record Counts",
+    domain = "structure",
+    severity = "Medium",
+    profile = FALSE,
+    kind = "summary",
+    min_vars = c("ID", "EVID"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Descriptive count of subjects, records, observations (EVID 0), and ",
+      "doses (EVID 1 or 4). Never flags."
+    ),
+    guidance = "Compare the counts with the analysis plan and the source data."
+  )
+
+  register_check(
+    id = "CORE-STRUCT-005",
+    fn = check_struct_duplicate_records,
+    title = "Duplicate Records",
+    domain = "structure",
+    severity = "High",
+    min_vars = c("ID", "TIME", "EVID"),
+    requires = "CORE-STRUCT-001",
+    rule = paste0(
+      "Flags records sharing the same ID, TIME, EVID and, when present, ",
+      "CMT, DVID, OCC, DOSNO. Each is labelled as an exact duplicate row ",
+      "or as the same key with different values (for example a different ",
+      "DV or AMT)."
+    ),
+    guidance = paste0(
+      "Remove exact duplicates. For records with the same key but ",
+      "different values, check the source: usually a repeated assay ",
+      "result or a merge error, and only one should remain."
+    )
+  )
+
+  register_check(
+    id = "CORE-STRUCT-006",
+    fn = check_struct_missingness,
+    title = "Missingness by Event Type",
+    domain = "structure",
+    severity = "Medium",
+    profile = FALSE,
+    unit = "variable",
+    min_vars = c("EVID", "MDV"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Summarizes missing values per variable and event type. Flags only ",
+      "missingness that is not expected: ID, TIME, EVID, or MDV on any ",
+      "record, AMT on dose records, and covariates on any record. Missing ",
+      "DV on dose records and missing AMT on observation records are ",
+      "expected."
+    ),
+    guidance = paste0(
+      "Fill or impute unexpected missing values before modeling; NONMEM ",
+      "reads a blank covariate as zero."
+    )
+  )
+
+  register_check(
+    id = "CORE-STRUCT-007",
+    fn = check_struct_evid4_uniqueness,
+    title = "EVID=4 Uniqueness Within Subject and Period",
+    domain = "structure",
+    severity = "High",
+    min_vars = c("ID", "EVID"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Flags subjects, or subject-periods when OCC, PERIOD, or DOSNO ",
+      "exists, with more than one EVID = 4 record."
+    ),
+    guidance = paste0(
+      "Confirm each reset is intended, for example one per crossover ",
+      "period. Unintended resets wipe the amounts in all compartments."
+    )
+  )
+
+  register_check(
+    id = "CORE-STRUCT-008",
+    fn = check_struct_id_contiguous,
+    title = "Subject Records Contiguous",
+    domain = "structure",
+    severity = "Critical",
+    unit = "subject",
+    min_vars = "ID",
+    rule = paste0(
+      "Reads records in dataset row order, without sorting, and flags a ",
+      "subject whose ID appears again after records of another subject. ",
+      "The flagged records are where each later block starts."
+    ),
+    guidance = paste0(
+      "Sort the dataset so that all records of a subject are together. ",
+      "NONMEM starts a new individual each time ID changes, so a split ",
+      "subject is modeled as several individuals. If the blocks are ",
+      "different subjects sharing an ID, see CORE-INT-001."
+    )
+  )
+
+  invisible(NULL)
+}

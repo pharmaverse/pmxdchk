@@ -123,3 +123,37 @@ check_study_type <- function(data, thresholds) {
     summary_table = inferred
   )
 }
+
+#' Register the studytype checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_studytype_checks <- function() {
+  register_check(
+    id = "CORE-STUDYTYPE-001",
+    fn = check_study_type,
+    title = "Study Type Inference and User Confirmation",
+    domain = "studytype",
+    severity = "Critical",
+    profile = FALSE,
+    kind = "summary",
+    min_vars = character(),
+    rule = paste0(
+      "Infers study type from the data: a non-zero ADDL, II, or SS, more ",
+      "than one occasion (OCC, DOSNO, PERIOD), or repeated dose records ",
+      "indicate multiple dose; a non-zero RATE or DUR indicates IV; more ",
+      "than one DVID among observation records indicates multi-analyte; ",
+      "more than one STUDYID indicates an integrated dataset. A variable ",
+      "that is present but empty or all zero does not count."
+    ),
+    guidance = paste0(
+      "Compare with the study design. The study type is a description; ",
+      "every check decides from the data whether it applies."
+    )
+  )
+
+  invisible(NULL)
+}

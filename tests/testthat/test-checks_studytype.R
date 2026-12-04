@@ -52,11 +52,10 @@ test_that("All is always applicable", {
   expect_true(inf$applicable[inf$study_type == "All"])
 })
 
-test_that("CORE-STUDYTYPE-001 runs through the engine as a prerequisite", {
+test_that("CORE-STUDYTYPE-001 is a summary of the dataset", {
   findings <- run_nmpk_checks(make_clean_nmpk())
-  expect_true("CORE-STUDYTYPE-001" %in% findings$check_id)
   expect_equal(
-    findings$status[findings$check_id == "CORE-STUDYTYPE-001"], "pass"
+    findings$status[findings$check_id == "CORE-STUDYTYPE-001"], "info"
   )
 })
 

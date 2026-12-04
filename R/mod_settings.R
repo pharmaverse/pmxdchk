@@ -1,66 +1,52 @@
-#' Numeric threshold input with a help tooltip
+#' Numeric input of one threshold, with a help tooltip
 #'
-#' @param id Input id.
-#' @param label Input label.
-#' @param help Tooltip text.
-#' @param ... Passed to [shiny::numericInput()].
-#' @return A `numericInput` tag.
+#' @param ns Namespace function of the module.
+#' @param spec One element of `threshold_specs()`.
+#' @return A `numericInput` tag. A threshold flagged `percent` is shown as a
+#'   percentage.
 #' @noRd
-threshold_input <- function(id, label, help, ...) {
+threshold_input <- function(ns, spec) {
+  scale <- if (spec$percent) 100 else 1
   numericInput(
-    id,
-    tagList(label, " ", bslib::tooltip(icon("circle-question"), help)),
-    ...
+    ns(spec$name),
+    tagList(
+      spec$label, " ",
+      bslib::tooltip(
+        icon("circle-question"),
+        paste0(spec$help, " Default ", scale * spec$default, ".")
+      )
+    ),
+    value = scale * spec$default,
+    min = spec$min, max = if (spec$percent) 100 else NA, step = spec$step
   )
 }
 
 #' Settings module UI
 #'
-#' Threshold controls that feed [run_nmpk_checks()]. Conservative defaults from
-#' [default_thresholds()].
+#' One input per threshold declared in `threshold_specs()`; the less used ones
+#' are folded away.
 #'
 #' @param id Module id.
 #' @return A UI definition.
 #' @noRd
 mod_settings_ui <- function(id) {
   ns <- NS(id)
-  d <- default_thresholds()
-  bslib::layout_column_wrap(
-    width = "260px",
-    fill = FALSE,
-    threshold_input(
-      ns("outlier_nmad"), "Outlier cutoff (robust |z|)",
-      paste(
-        "Distance from the median, in robust standard deviations (MAD), beyond",
-        "which a concentration, dose, or sampling-time deviation is flagged.",
-        "Higher means fewer flags. Default 5."
-      ),
-      value = d$outlier_nmad, min = 1, step = 0.5
-    ),
-    threshold_input(
-      ns("outlier_iqr_k"), "Covariate boxplot fence (x IQR)",
-      paste(
-        "Covariate values further than this many interquartile ranges from",
-        "the quartiles are flagged. 1.5 is the usual boxplot whisker; the",
-        "default 3 flags only far outliers."
-      ),
-      value = d$outlier_iqr_k, min = 0.5, step = 0.5
-    ),
-    threshold_input(
-      ns("predose_cmax_pct"), "Predose cutoff (% of Cmax)",
-      paste(
-        "A quantifiable predose concentration above this percentage of the",
-        "subject's Cmax is flagged (CORE-OBS-004). Default 5."
-      ),
-      value = 100 * d$predose_cmax_frac, min = 0, max = 100, step = 1
-    ),
-    threshold_input(
-      ns("min_quantifiable_n"), "Min quantifiable records",
-      paste(
-        "Minimum quantifiable PK observations required per subject or",
-        "occasion (CORE-OBS-006). Default 2."
-      ),
-      value = d$min_quantifiable_n, min = 1, step = 1
+  specs <- threshold_specs()
+  advanced <- vapply(specs, function(s) s$advanced, logical(1))
+  grid <- function(specs) {
+    do.call(
+      bslib::layout_column_wrap,
+      c(
+        list(width = "260px", fill = FALSE),
+        lapply(specs, function(s) threshold_input(ns, s))
+      )
+    )
+  }
+  tagList(
+    grid(specs[!advanced]),
+    tags$details(
+      tags$summary(class = "text-body-secondary small mb-2", "More thresholds"),
+      grid(specs[advanced])
     )
   )
 }
@@ -68,19 +54,25 @@ mod_settings_ui <- function(id) {
 #' Settings module server
 #'
 #' @param id Module id.
-#' @return A reactive returning the thresholds list.
+#' @return A reactive returning the thresholds list. An input that has not been
+#'   shown yet gives the default; an emptied input gives `NA`, which
+#'   [run_nmpk_checks()] refuses.
 #' @noRd
 mod_settings_server <- function(id) {
   moduleServer(id, function(input, output, session) {
     reactive({
-      d <- default_thresholds()
-      pct <- input$predose_cmax_pct
-      list(
-        outlier_nmad = input$outlier_nmad %||% d$outlier_nmad,
-        outlier_iqr_k = input$outlier_iqr_k %||% d$outlier_iqr_k,
-        min_quantifiable_n = input$min_quantifiable_n %||% d$min_quantifiable_n,
-        predose_cmax_frac = if (is.null(pct)) d$predose_cmax_frac else pct / 100
-      )
+      specs <- threshold_specs()
+      values <- lapply(specs, function(s) {
+        value <- input[[s$name]]
+        if (is.null(value)) {
+          s$default
+        } else if (s$percent) {
+          value / 100
+        } else {
+          value
+        }
+      })
+      stats::setNames(values, vapply(specs, function(s) s$name, character(1)))
     })
   })
 }

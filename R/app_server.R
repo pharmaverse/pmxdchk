@@ -70,7 +70,8 @@ app_server <- function(input, output, session) {
       ui_badge(
         sprintf(
           "%d of %d checks flagged \u00b7 run at %s",
-          n_flag, nrow(res), format(attr(res, "run_time"), "%H:%M")
+          n_flag, sum(res$kind == "check"),
+          format(attr(res, "run_time"), "%H:%M")
         ),
         if (n_flag > 0) "danger" else "success"
       )
@@ -122,7 +123,7 @@ app_server <- function(input, output, session) {
     DT::datatable(
       check_catalogue(),
       colnames = c(
-        "Check", "Title", "Domain", "Severity", "Needs", "Rule",
+        "Check", "Title", "Domain", "Kind", "Severity", "Needs", "Rule",
         "What to do"
       ),
       filter = "top",
@@ -131,8 +132,8 @@ app_server <- function(input, output, session) {
         paging = FALSE, scrollX = TRUE, scrollY = "65vh", dom = "ft",
         columnDefs = list(
           list(className = "text-nowrap", targets = 0),
-          list(render = severity_renderer(), targets = 3),
-          list(width = "26%", targets = 5:6)
+          list(render = severity_renderer(), targets = 4),
+          list(width = "26%", targets = 6:7)
         )
       ),
       rownames = FALSE

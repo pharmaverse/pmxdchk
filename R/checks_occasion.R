@@ -37,3 +37,33 @@ check_occ_consistency <- function(data, thresholds) {
     flagged_records = tibble::as_tibble(data[sort(flagged), , drop = FALSE])
   )
 }
+
+#' Register the occasion checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_occasion_checks <- function() {
+  register_check(
+    id = "CORE-OCC-001",
+    fn = check_occ_consistency,
+    title = "Occasion and Period Internal Consistency",
+    domain = "occasion",
+    severity = "High",
+    min_vars = c("ID", "TIME"),
+    requires = "CORE-TIME-001",
+    rule = paste0(
+      "Orders each subject's records by TIME and flags a record whose ",
+      "occasion (OCC, DOSNO, or PERIOD) is lower than the record before ",
+      "it. This also detects overlapping occasion time ranges."
+    ),
+    guidance = paste0(
+      "Correct the occasion assignment or the time of the flagged ",
+      "records."
+    )
+  )
+
+  invisible(NULL)
+}

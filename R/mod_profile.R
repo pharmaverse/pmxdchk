@@ -117,7 +117,7 @@ mod_profile_server <- function(id, data_r, results_r,
     })
     subject_hits <- reactive({
       hits <- lapply(flagged_results(), function(r) {
-        ids <- result_subject_ids(r)
+        ids <- r$subjects
         tibble::tibble(ID = ids, check_id = rep(r$check_id, length(ids)))
       })
       empty <- tibble::tibble(ID = character(), check_id = character())
@@ -259,10 +259,7 @@ mod_profile_server <- function(id, data_r, results_r,
     output$events <- DT::renderDT({
       sub <- current()
       cols <- intersect(
-        c(
-          ".rowid", "TIME", "NTIME", "EVID", "MDV", "DV", "AMT", "CMT", "DVID",
-          "OCC", "VISIT", "flagged_by"
-        ),
+        c(".rowid", review_columns()[1:9], "VISIT", "flagged_by"),
         names(sub)
       )
       events <- signif_doubles(sub[, cols, drop = FALSE])

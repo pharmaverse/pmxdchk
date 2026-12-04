@@ -190,7 +190,8 @@ check_dose_rate_dur <- function(data, thresholds) {
   issue[
     is_dose & "DUR" %in% names(data) & rate %in% -2 & is.na(dur)
   ] <- "RATE = -2 without DUR"
-  mismatch <- is_dose & rate > 0 & dur > 0 & abs(amt / rate - dur) > 0.05 * dur
+  mismatch <- is_dose & rate > 0 & dur > 0 &
+    abs(amt / rate - dur) > thresholds$rate_dur_tolerance * dur
   issue[which(mismatch)] <- "AMT / RATE differs from DUR"
   issue[!is_dose & !is.na(rate) & rate != 0] <- "RATE on a non-dose record"
   issue[
@@ -249,4 +250,150 @@ check_dose_ss <- function(data, thresholds) {
     n_flagged = length(flagged),
     flagged_records = tibble::as_tibble(data[flagged, , drop = FALSE])
   )
+}
+
+#' Register the dosing checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_dosing_checks <- function() {
+  register_check(
+    id = "CORE-DOSE-001",
+    fn = check_dose_amt_validity,
+    title = "Dose AMT Validity",
+    domain = "dosing",
+    severity = "Critical",
+    min_vars = c("EVID", "AMT"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Flags dose records (EVID 1 or 4) with missing, zero, or negative ",
+      "AMT, and observation records (EVID 0) with a non-zero AMT."
+    ),
+    guidance = paste0(
+      "Correct the dose amount or the event type. A dose record without a ",
+      "positive amount doses nothing."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-002",
+    fn = check_dose_distribution,
+    title = "Dose Amount Distribution",
+    domain = "dosing",
+    severity = "High",
+    min_vars = c("EVID", "AMT"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Lists the distinct dose amounts. Flags amounts whose log value is ",
+      "more than the outlier cutoff (robust |z|) from the median, with a ",
+      "minimum spread equal to a 1.5-fold difference so that ordinary ",
+      "dose levels are not flagged."
+    ),
+    guidance = paste0(
+      "Check flagged amounts for unit errors (mg versus ug) or data entry ",
+      "errors against the exposure source data."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-003",
+    fn = check_dose_obs_no_dose,
+    title = "Subjects with Observations but No Dose",
+    domain = "dosing",
+    severity = "Critical",
+    unit = "subject",
+    min_vars = c("ID", "EVID"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Flags subjects with at least one observation record (EVID 0) and ",
+      "no dose record (EVID 1 or 4)."
+    ),
+    guidance = paste0(
+      "Check whether dosing records were lost in a merge or the subject ",
+      "was never dosed (for example placebo). Add the doses or exclude ",
+      "the subject."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-004",
+    fn = check_dose_dose_no_obs,
+    title = "Subjects with Dose but No Quantifiable Observation",
+    domain = "dosing",
+    severity = "Medium",
+    unit = "subject",
+    min_vars = c("ID", "EVID", "MDV", "DV"),
+    requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
+    rule = paste0(
+      "Flags subjects with a dose record and no observation having MDV = ",
+      "0 and a non-missing DV."
+    ),
+    guidance = paste0(
+      "These subjects do not inform the model. Confirm that all their ",
+      "samples are missing or BLQ and decide whether to keep them."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-005",
+    fn = check_dose_addl_ii,
+    title = "ADDL and II Basic Validity",
+    domain = "dosing",
+    severity = "High",
+    min_vars = "EVID",
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Flags negative or non-integer ADDL, ADDL above zero on a non-dose ",
+      "record, and ADDL above zero with a missing or non-positive II."
+    ),
+    guidance = paste0(
+      "ADDL needs a positive dosing interval II on the same dose record. ",
+      "Correct the pair."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-006",
+    fn = check_dose_rate_dur,
+    title = "Infusion RATE and DUR Basic Validity",
+    domain = "dosing",
+    severity = "Critical",
+    min_vars = c("EVID", "AMT"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Flags negative RATE other than -1 (rate estimated) and -2 ",
+      "(duration estimated), a non-zero RATE on a non-dose record, a ",
+      "missing DUR on a RATE = -2 record when the dataset has a DUR ",
+      "column, and AMT / RATE differing from DUR by more than the ",
+      "tolerance set in Settings (default 5%). ",
+      "Placeholders such as -99 are not valid NONMEM values."
+    ),
+    guidance = paste0(
+      "Replace placeholder values and reconcile AMT, RATE, and DUR ",
+      "against the infusion records."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-007",
+    fn = check_dose_ss,
+    title = "SS Flag Basic Validity",
+    domain = "dosing",
+    severity = "High",
+    min_vars = "EVID",
+    requires = "CORE-STRUCT-003",
+    rule = paste0(
+      "Flags SS values other than 0 or 1, SS = 1 on a non-dose record, ",
+      "and SS = 1 with a missing or non-positive II."
+    ),
+    guidance = paste0(
+      "A steady-state dose needs SS = 1 together with a positive II on ",
+      "the dose record."
+    )
+  )
+
+  invisible(NULL)
 }

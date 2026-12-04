@@ -28,9 +28,11 @@ non-negative number.}
 By default the name of the object passed as \code{data}.}
 }
 \value{
-A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
-\code{severity}, \code{status}, \code{n_flagged}, \code{unit} (what \code{n_flagged} counts, for
-example \code{"record"} or \code{"subject"}), \code{message}. The findings carry what
+A tibble with one row per check or summary: \code{check_id}, \code{title},
+\code{domain}, \code{kind} (\code{"check"}, or \code{"summary"} for an entry that describes
+the dataset and never flags), \code{severity}, \code{status}, \code{n_flagged}, \code{unit}
+(what \code{n_flagged} counts, for example \code{"record"} or \code{"subject"}), and
+\code{message}. The findings carry what
 is needed to report on them, as attributes: \code{"results"}, the full result
 of each check (its flagged records, subject list, and summary table) in
 a list named by check ID; \code{"dataset"}, the dataset as it was checked

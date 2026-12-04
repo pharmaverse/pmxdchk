@@ -7,12 +7,23 @@
 default_thresholds()
 }
 \value{
-A named list of thresholds.
+A named list of thresholds:
+\code{outlier_nmad}, the robust cutoff for concentration, dose, and
+sampling-time outliers; \code{outlier_iqr_k}, the boxplot fence multiplier for
+covariate outliers; \code{min_quantifiable_n}, the minimum number of
+quantifiable records per subject; \code{predose_cmax_frac}, the predose cutoff
+as a fraction of Cmax; \code{outlier_min_n}, the smallest group in which
+outliers are assessed; \code{cov_change_frac}, the relative change of a
+time-varying covariate between two records; \code{rate_dur_tolerance}, the
+relative difference allowed between \code{AMT / RATE} and \code{DUR};
+\code{study_median_fold}, the ratio of covariate medians between studies; and
+\code{analyte_magnitude_fold}, the ratio of median concentrations between
+analytes.
 }
 \description{
-Conservative, data-driven defaults for checks that take tunable cutoffs.
-Passed into every check by \code{\link[=run_nmpk_checks]{run_nmpk_checks()}}; override individual elements
-to retune without touching check code.
+Conservative defaults for every cutoff the checks compare against. Passed
+into every check by \code{\link[=run_nmpk_checks]{run_nmpk_checks()}}; override individual elements to
+retune without touching check code.
 }
 \examples{
 th <- default_thresholds()
