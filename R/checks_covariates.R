@@ -11,8 +11,8 @@
 #' @noRd
 check_cov_fixed_consistency <- function(data, thresholds) {
   covs <- c(
-    intersect(c("SEX", "RACE", "ETHNIC", "COUNTRY"), names(data)),
-    setdiff(continuous_covariates(data), time_varying_covariates(data))
+    covariates(data)$categorical,
+    setdiff(covariates(data)$continuous, covariates(data)$time_varying)
   )
   if (length(covs) == 0 || !"ID" %in% names(data)) {
     return(result_skip("No fixed covariates available to check."))
@@ -59,7 +59,7 @@ check_cov_fixed_consistency <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_cov_outliers <- function(data, thresholds) {
-  covs <- continuous_covariates(data)
+  covs <- covariates(data)$continuous
   if (length(covs) == 0 || !"ID" %in% names(data)) {
     return(result_skip("No continuous covariates available to review."))
   }
@@ -252,7 +252,7 @@ check_cov_truncation <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_cov_time_varying <- function(data, thresholds) {
-  cand <- time_varying_covariates(data)
+  cand <- covariates(data)$time_varying
   if (length(cand) == 0) {
     return(result_skip("No time-varying covariates detected."))
   }
@@ -344,10 +344,12 @@ register_covariates_checks <- function() {
     unit = "subject-covariate",
     min_vars = "ID",
     rule = paste0(
-      "SEX, RACE, ETHNIC, COUNTRY and baseline covariates must have one ",
-      "value per subject. A continuous covariate counts as baseline when ",
-      "its name ends in BL or when it changes in fewer than half of the ",
-      "subjects."
+      "Categorical covariates and continuous covariates that are not ",
+      "time-varying must have one value per subject. Unless the ",
+      "covariates are stated, SEX, RACE, ETHNIC, and COUNTRY are taken ",
+      "as categorical, and a continuous covariate as time-varying when ",
+      "its name does not end in BL and it changes in at least half of ",
+      "the subjects."
     ),
     guidance = paste0(
       "Correct the inconsistent records. If the covariate is meant to be ",

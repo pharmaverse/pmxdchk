@@ -99,6 +99,7 @@ test_that("export_run_info records how the findings were produced", {
   expect_equal(value[["study type"]], "All, Single Dose")
   expect_equal(value[["threshold: outlier_nmad"]], "5")
   expect_equal(value[["mapping: ID"]], "USUBJIDN")
+  expect_true("covariates: continuous" %in% info$item)
   expect_equal(
     value[["checks run"]], as.character(sum(findings$kind == "check"))
   )

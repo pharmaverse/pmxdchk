@@ -1,26 +1,22 @@
 #' CORE-MR-001: Exclusion flag internal consistency
 #'
-#' When an exclusion-flag-like variable is present, flags excluded records that
-#' lack a reason when a reason variable is available; otherwise summarizes the
-#' excluded record count.
+#' When an exclusion flag (`EXCL`) is mapped, flags excluded records that lack
+#' a reason and records with a reason that are not excluded, when the reason
+#' (`EXCLRSN`) is mapped too; otherwise summarizes the excluded record count.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
 #' @return A partial check result.
 #' @noRd
 check_mr_exclusion_flags <- function(data, thresholds) {
-  flag_col <- grep("^EXCL(FL)?$|EXCLFL", names(data),
-    ignore.case = TRUE, value = TRUE
-  )[1]
+  flag_col <- role_col(data, "EXCL")
   if (is.na(flag_col)) {
-    return(result_skip("No exclusion flag variable detected."))
+    return(result_skip("No exclusion flag mapped."))
   }
 
   excl <- as.character(data[[flag_col]])
   is_excl <- !is.na(excl) & toupper(trimws(excl)) %in% c("Y", "1", "TRUE")
-  reason_col <- grep("EXCL\\w*(RSN|REAS)|EXREAS|^REASON$", names(data),
-    ignore.case = TRUE, value = TRUE
-  )[1]
+  reason_col <- role_col(data, "EXCLRSN")
 
   if (is.na(reason_col)) {
     return(result_pass(
@@ -135,10 +131,9 @@ register_readiness_checks <- function() {
     profile = FALSE,
     min_vars = character(),
     rule = paste0(
-      "When an exclusion flag exists (EXCL, EXCLFL, or a name containing ",
-      "EXCLFL), flags excluded records without a reason and non-excluded ",
-      "records that carry a reason. The reason is read from a variable ",
-      "named REASON or EXREAS, or an EXCL name containing RSN or REAS."
+      "When an exclusion flag (EXCL) is mapped, flags excluded records ",
+      "without a reason and non-excluded records that carry a reason. ",
+      "The reason is the variable mapped to EXCLRSN."
     ),
     guidance = paste0(
       "Complete or clear the exclusion reason so that every exclusion is ",

@@ -36,7 +36,7 @@ library(pmxdchk)
 run_app()
 ```
 
-1. **Data** — upload a delimited text file (`.csv`, `.txt`, `.dat`) or load a built-in example, confirm the variable mapping, and run the checks. CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL` are mapped to NONMEM names automatically.
+1. **Data** — upload a delimited text file (`.csv`, `.txt`, `.dat`) or load a built-in example, confirm the variable mapping and the covariates, and run the checks. CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL` are mapped to NONMEM names automatically, and so are the columns some checks need, such as the BLQ flag and the LLOQ.
 2. **Overview** — counts, concentration-time profiles of all subjects, dose levels, and missing values.
 3. **Findings** — the checks to review, most severe first. Each shows its rule, the affected records, the profile of each affected subject, and what to do. A decision stays in place when the checks are run again and the finding has not changed. Four CSV exports: the findings with decisions and comments, the flagged records with the columns of the uploaded file, the subject and summary tables, and the run information (dataset, time, package version, study type, thresholds, mapping).
 4. **Profiles** — any subject's profile and records, with flagged records marked.
@@ -50,10 +50,12 @@ The app runs locally: your data stay on your machine.
 ```r
 library(pmxdchk)
 
-# Map CDISC ADPPK names to NONMEM names; review the guess before using it
+# CDISC ADPPK names are mapped to NONMEM names, and the covariates are
+# picked out, by a guess. Look at both and pass your own where they are wrong.
 mapping <- guess_mapping(names(adppk_corrupted))
 
 findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
+attr(findings, "dataset")$covariates
 findings[findings$status == "flag", c("check_id", "severity", "message")]
 
 # A report of the findings, with plots, as one HTML file

@@ -8,17 +8,19 @@ run_nmpk_checks(
   data,
   mapping = NULL,
   thresholds = default_thresholds(),
-  dataset = NULL
+  dataset = NULL,
+  covariates = NULL
 )
 }
 \arguments{
 \item{data}{A data frame of a NONMEM-style (NMPK) dataset.}
 
-\item{mapping}{Optional named character vector mapping canonical variable
-names to user column names (\code{c(ID = "USUBJID", TIME = "TAFD")}). When
-\code{NULL}, columns are assumed to already use canonical names. A column that
-already carries a canonical name given to another column is kept as
-\verb{<name>_original}.}
+\item{mapping}{Named character vector mapping canonical variable names to
+the columns that hold them (\code{c(ID = "USUBJID", TIME = "TAFD")}). When
+\code{NULL}, the mapping is guessed with \code{\link[=guess_mapping]{guess_mapping()}}, which keeps the
+columns that already use canonical names; pass \code{character()} to use the
+column names exactly as they are. A column that already carries a
+canonical name given to another column is kept as \verb{<name>_original}.}
 
 \item{thresholds}{A named list of thresholds; see \code{\link[=default_thresholds]{default_thresholds()}}.
 Elements not supplied fall back to their defaults. Each must be a single
@@ -26,6 +28,11 @@ non-negative number.}
 
 \item{dataset}{Optional name of the dataset, shown in reports and exports.
 By default the name of the object passed as \code{data}.}
+
+\item{covariates}{Optional list naming the covariates of the dataset, by
+canonical or column name: \code{continuous}, \code{categorical}, and
+\code{time_varying} (the continuous ones that change within a subject by
+design). When \code{NULL}, they are guessed with \code{\link[=guess_covariates]{guess_covariates()}}.}
 }
 \value{
 A tibble with one row per check or summary: \code{check_id}, \code{title},

@@ -34,7 +34,12 @@ nmpk_var_dictionary <- function() {
     WT      = c("WT", "WTBL", "WEIGHT", "BW"),
     BMI     = c("BMI", "BMIBL"),
     SEX     = c("SEX", "SEXN"),
-    RACE    = c("RACE", "RACEN")
+    RACE    = c("RACE", "RACEN"),
+    BLQ     = c("BLQ", "BLQFL", "BLQFN", "BLQN", "CENS"),
+    LLOQ    = c("LLOQ", "ALLOQ", "LLOQN"),
+    EXCL    = c("EXCL", "EXCLFL", "EXCLF", "EXCLFN"),
+    EXCLRSN = c("EXCLRSN", "EXCLREAS", "EXREAS", "EXCLFCOM", "REASON"),
+    ANALYTE = c("ANALYTE", "PARAM", "PARAMCD")
   )
 }
 
@@ -73,7 +78,12 @@ nmpk_var_labels <- function() {
     WT      = "Body weight",
     BMI     = "Body mass index",
     SEX     = "Sex",
-    RACE    = "Race"
+    RACE    = "Race",
+    BLQ     = "Below the limit of quantification (or censoring) flag",
+    LLOQ    = "Lower limit of quantification",
+    EXCL    = "Exclusion flag",
+    EXCLRSN = "Reason for exclusion",
+    ANALYTE = "Analyte name"
   )
 }
 
@@ -83,8 +93,11 @@ nmpk_var_labels <- function() {
 #' aliases, including CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and
 #' `WTBL`. For each canonical variable, the first alias present in `columns`
 #' (case-insensitive) that is not already taken by an earlier canonical
-#' variable is used. The app pre-fills its mapping with this guess; review it
-#' before passing it to [run_nmpk_checks()].
+#' variable is used. Besides the NONMEM variables, the mapping covers the
+#' columns some checks need: `BLQ` (below-the-limit or censoring flag), `LLOQ`,
+#' `EXCL` and `EXCLRSN` (exclusion flag and reason), and `ANALYTE` (analyte
+#' name). [run_nmpk_checks()] uses this guess when no mapping is given, and
+#' the app pre-fills its mapping with it; review it.
 #'
 #' @param columns Character vector of column names in the dataset.
 #' @return A named character vector: names are canonical variables, values the

@@ -164,11 +164,10 @@ check_struct_missingness <- function(data, thresholds) {
   event <- ifelse(
     is_dose(evid), "dose", ifelse(is_obs(evid), "observation", "other")
   )
-  covariates <- c(
-    continuous_covariates(data),
-    intersect(c("SEX", "RACE", "ETHNIC", "COUNTRY"), names(data))
+  always <- c(
+    "ID", "TIME", "EVID", "MDV",
+    covariates(data)$continuous, covariates(data)$categorical
   )
-  always <- c("ID", "TIME", "EVID", "MDV", covariates)
 
   tab <- dplyr::bind_rows(lapply(cols, function(v) {
     miss <- is.na(data[[v]]) | trimws(as.character(data[[v]])) == ""

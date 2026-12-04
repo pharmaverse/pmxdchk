@@ -177,11 +177,16 @@ resolve_thresholds <- function(thresholds) {
 #' @param data A data frame of a NONMEM-style (NMPK) dataset.
 #' @param dataset Optional name of the dataset, shown in reports and exports.
 #'   By default the name of the object passed as `data`.
-#' @param mapping Optional named character vector mapping canonical variable
-#'   names to user column names (`c(ID = "USUBJID", TIME = "TAFD")`). When
-#'   `NULL`, columns are assumed to already use canonical names. A column that
-#'   already carries a canonical name given to another column is kept as
-#'   `<name>_original`.
+#' @param mapping Named character vector mapping canonical variable names to
+#'   the columns that hold them (`c(ID = "USUBJID", TIME = "TAFD")`). When
+#'   `NULL`, the mapping is guessed with [guess_mapping()], which keeps the
+#'   columns that already use canonical names; pass `character()` to use the
+#'   column names exactly as they are. A column that already carries a
+#'   canonical name given to another column is kept as `<name>_original`.
+#' @param covariates Optional list naming the covariates of the dataset, by
+#'   canonical or column name: `continuous`, `categorical`, and
+#'   `time_varying` (the continuous ones that change within a subject by
+#'   design). When `NULL`, they are guessed with [guess_covariates()].
 #' @param thresholds A named list of thresholds; see [default_thresholds()].
 #'   Elements not supplied fall back to their defaults. Each must be a single
 #'   non-negative number.
@@ -207,12 +212,12 @@ resolve_thresholds <- function(thresholds) {
 #' run_nmpk_checks(df)
 run_nmpk_checks <- function(data, mapping = NULL,
                             thresholds = default_thresholds(),
-                            dataset = NULL) {
+                            dataset = NULL, covariates = NULL) {
   thresholds <- resolve_thresholds(thresholds)
   if (is.null(dataset) && is.name(substitute(data))) {
     dataset <- deparse(substitute(data))
   }
-  dataset <- prepare_dataset(data, mapping, dataset)
+  dataset <- prepare_dataset(data, mapping, dataset, covariates)
   specs <- order_checks(check_registry())
   # Summaries describe the dataset; they run last and may read the results.
   is_summary <- vapply(specs, function(s) s$kind == "summary", logical(1))
@@ -239,11 +244,15 @@ run_nmpk_checks <- function(data, mapping = NULL,
 #' canonical name given to another column is kept as `<name>_original`.
 #'
 #' @inheritParams run_nmpk_checks
+#' @param ignore Canonical names that the dataset uses for a column that must
+#'   not be read as that variable; the column is kept as `<name>_original`.
 #' @return A tibble with canonical column names where mapped.
 #' @importFrom stats setNames
 #' @noRd
-apply_mapping <- function(data, mapping = NULL) {
+apply_mapping <- function(data, mapping = NULL, ignore = character()) {
   data <- tibble::as_tibble(data)
+  ignore <- setdiff(intersect(ignore, names(data)), c(mapping, names(mapping)))
+  names(data)[match(ignore, names(data))] <- paste0(ignore, "_original")
   if (is.null(mapping) || length(mapping) == 0) {
     return(data)
   }

@@ -77,3 +77,9 @@ make_cov_nmpk <- function() {
     AGE = c(40, 42, 38, 45, 41, 39)
   )
 }
+
+# A dataset as the checks receive it: mapped (by the guess unless a mapping
+# is given), converted, and numbered.
+mapped <- function(data, ...) {
+  prepare_dataset(data, ...)$data
+}
