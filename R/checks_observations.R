@@ -421,7 +421,7 @@ register_observations_checks <- function() {
     rule = paste0(
       "Flags subjects, or subject-occasions when OCC exists, with fewer ",
       "quantifiable observations (MDV = 0, non-missing DV) than the ",
-      "minimum set in Settings."
+      "minimum set in the thresholds."
     ),
     guidance = paste0(
       "Decide whether these subjects carry enough information to keep in ",

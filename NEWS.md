@@ -98,6 +98,10 @@
 * A record with a missing `EVID` is no longer reported as a subject without a
   dose (CORE-DOSE-003), and CORE-TIME-003 no longer warns when `VISIT` is
   mapped without `ID`.
+* The checks run in less than half the time on a large dataset (16 s instead
+  of 37 s on 211,000 records); the results are the same.
+* CORE-STUDYTYPE-001 is titled "Study Type Inference": the study type is no
+  longer confirmed by the user.
 
 ## App
 
@@ -124,6 +128,19 @@
   corrected.
 * A column that carries a NONMEM name but is mapped to "(none)" is no
   longer read as that variable.
+* The covariates chosen on the Data tab are no longer reset when a variable
+  mapping is changed.
+* A mapping or covariate changed after it was confirmed is pointed out: the
+  checks use the confirmed ones until "Update mapping" is pressed.
+* Findings open on the first finding to review, and stay on the finding shown
+  when the checks are run again. A finding with one subject no longer asks
+  for a decision on that subject besides the decision on the finding.
+* Profiles keep the subject shown when the list of subjects is narrowed or
+  widened, instead of going back to the subject opened from a finding.
+* A header written as `#ID`, so that NONMEM skips it, is recognized. Column
+  names that were empty or repeated in the file are reported.
+* The data preview no longer offers a CSV export, which held the first 500
+  rows only.
 * A subject of a finding can be given a decision of its own ("issue to fix"
   or "not an issue"); the others follow the decision on the finding. A
   check that flags fifteen records for two different reasons no longer

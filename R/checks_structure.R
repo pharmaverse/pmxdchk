@@ -44,17 +44,18 @@ check_struct_duplicate_records <- function(data, thresholds) {
   if (n == 0) {
     return(result_pass("No duplicate keys detected."))
   }
-  full <- data[, setdiff(names(data), ".rowid"), drop = FALSE]
+  # Rows that are equal share their key, so only those are compared in full.
+  full <- data[dup, setdiff(names(data), ".rowid"), drop = FALSE]
   exact <- duplicated(full) | duplicated(full, fromLast = TRUE)
   flagged <- tibble::as_tibble(data[dup, , drop = FALSE])
   flagged$duplicate_type <- ifelse(
-    exact[dup], "exact duplicate row", "same key, different values"
+    exact, "exact duplicate row", "same key, different values"
   )
   result_flag(
     message = paste0(
       n, " record(s) share a duplicate key (",
-      paste(keys, collapse = " + "), "): ", sum(exact[dup]),
-      " exact duplicate row(s), ", sum(!exact[dup]),
+      paste(keys, collapse = " + "), "): ", sum(exact),
+      " exact duplicate row(s), ", sum(!exact),
       " with different values."
     ),
     n_flagged = n,
@@ -170,7 +171,10 @@ check_struct_missingness <- function(data, thresholds) {
   )
 
   tab <- dplyr::bind_rows(lapply(cols, function(v) {
-    miss <- is.na(data[[v]]) | trimws(as.character(data[[v]])) == ""
+    miss <- is.na(data[[v]])
+    if (!is.numeric(data[[v]])) {
+      miss <- miss | trimws(as.character(data[[v]])) == ""
+    }
     n_missing <- tapply(miss, event, sum)
     n_records <- tapply(miss, event, length)
     event_type <- names(n_missing)

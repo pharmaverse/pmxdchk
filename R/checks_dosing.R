@@ -368,7 +368,7 @@ register_dosing_checks <- function() {
       "(duration estimated), a non-zero RATE on a non-dose record, a ",
       "missing DUR on a RATE = -2 record when the dataset has a DUR ",
       "column, and AMT / RATE differing from DUR by more than the ",
-      "tolerance set in Settings (default 5%). ",
+      "tolerance set in the thresholds (default 5%). ",
       "Placeholders such as -99 are not valid NONMEM values."
     ),
     guidance = paste0(

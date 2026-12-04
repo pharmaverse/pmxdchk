@@ -93,7 +93,8 @@ nmpk_var_labels <- function() {
 #' aliases, including CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and
 #' `WTBL`. For each canonical variable, the first alias present in `columns`
 #' (case-insensitive) that is not already taken by an earlier canonical
-#' variable is used. Besides the NONMEM variables, the mapping covers the
+#' variable is used. A leading `#`, written so that NONMEM skips the header
+#' line, is ignored. Besides the NONMEM variables, the mapping covers the
 #' columns some checks need: `BLQ` (below-the-limit or censoring flag), `LLOQ`,
 #' `EXCL` and `EXCLRSN` (exclusion flag and reason), and `ANALYTE` (analyte
 #' name). [run_nmpk_checks()] uses this guess when no mapping is given, and
@@ -107,7 +108,7 @@ nmpk_var_labels <- function() {
 #' guess_mapping(names(adppk_example))
 guess_mapping <- function(columns) {
   dict <- nmpk_var_dictionary()
-  lower <- tolower(columns)
+  lower <- tolower(sub("^#", "", columns))
   out <- character()
   for (canon in names(dict)) {
     for (alias in dict[[canon]]) {

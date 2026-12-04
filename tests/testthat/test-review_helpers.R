@@ -208,3 +208,44 @@ test_that("a subject decision lasts while the check still flags the subject", {
   expect_equal(current_subject_decisions(own, second)$ID, "1")
   expect_equal(nrow(current_subject_decisions(own, NULL)), 0)
 })
+
+test_that("guess_mapping reads a header marked for NONMEM to ignore", {
+  mapping <- guess_mapping(c("#ID", "TIME", "DV"))
+  expect_equal(mapping[["ID"]], "#ID")
+})
+
+test_that("read_nmpk_file reports the column names it had to change", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  writeLines(c("ID,DV,DV", "1,2,3"), path)
+  expect_equal(attr(read_nmpk_file(path), "renamed"), c("DV...2", "DV...3"))
+  writeLines(c("ID,TIME,DV", "1,0,5"), path)
+  expect_length(attr(read_nmpk_file(path), "renamed"), 0)
+})
+
+test_that("follow_guess keeps what the user added and removed", {
+  expect_equal(
+    follow_guess(
+      guess = c("AGE", "WT", "HTBL"), shown = c("AGE", "WT"),
+      now = c("AGE", "ALB")
+    ),
+    c("AGE", "HTBL", "ALB")
+  )
+  expect_equal(follow_guess("AGE", shown = "AGE", now = NULL), character())
+})
+
+test_that("pick_subject keeps the subject shown unless another is asked for", {
+  ids <- c("1", "2", "3")
+  expect_equal(pick_subject(ids, wanted = "3", current = "2"), "3")
+  expect_equal(pick_subject(ids, wanted = NULL, current = "2"), "2")
+  expect_equal(pick_subject(ids, wanted = "9", current = "2"), "2")
+  expect_equal(pick_subject(ids, wanted = NULL, current = "9"), "1")
+  expect_null(pick_subject(character(), wanted = NULL, current = "2"))
+})
+
+test_that("findings_list shows no severity for a summary", {
+  findings <- run_nmpk_checks(make_clean_nmpk())
+  rows <- findings_list(findings, character())
+  expect_true(all(rows$severity[findings$kind == "summary"] == ""))
+  expect_true(all(rows$severity[findings$kind == "check"] != ""))
+})
