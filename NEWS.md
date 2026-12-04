@@ -72,6 +72,8 @@
   `run_nmpk_checks()` with `continuous`, `categorical`, and `time_varying`
   names. New `guess_covariates()` returns what is assumed otherwise, and the
   findings and the run information record what was used.
+* `write_check_report()` takes the decisions made for single subjects in
+  `subject_triage`.
 * `guess_mapping()` is exported: it proposes the mapping from CDISC ADPPK and
   other common column names to the NONMEM names, as the app does.
 * Findings have a `unit` column that states what `n_flagged` counts (records,
@@ -122,6 +124,14 @@
   corrected.
 * A column that carries a NONMEM name but is mapped to "(none)" is no
   longer read as that variable.
+* A subject of a finding can be given a decision of its own ("issue to fix"
+  or "not an issue"); the others follow the decision on the finding. A
+  check that flags fifteen records for two different reasons no longer
+  takes a single decision. The decisions stay when the checks are run again
+  as long as the check still flags the subject.
+* New export "Decisions by subject": for every finding to review, each of
+  its subjects with the decision that applies. The report lists the
+  decisions made for single subjects.
 * Checks do not run while a threshold is empty or negative.
 * Running the checks again keeps the decision on every finding that did not
   change and the comment on every finding still to review; it cleared all of

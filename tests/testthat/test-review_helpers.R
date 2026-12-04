@@ -168,3 +168,43 @@ test_that("export_flagged_records keeps the values as they were uploaded", {
   out <- export_flagged_records(findings)
   expect_equal(out$DV[out$check_id == "CORE-OBS-001"], "BLQ")
 })
+
+test_that("export_subject_decisions resolves the decision for each subject", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$EVID == 1 & data$ID %in% 1:3] <- 0 # CORE-DOSE-001, 3 subjects
+  findings <- run_nmpk_checks(data)
+  triage <- data.frame(
+    check_id = "CORE-DOSE-001", triage_state = "accept",
+    triage_comment = "ask the programmer"
+  )
+  own <- data.frame(
+    check_id = "CORE-DOSE-001", ID = "2", triage_state = "reject"
+  )
+
+  out <- export_subject_decisions(findings, triage, own)
+  dose <- out[out$check_id == "CORE-DOSE-001", ]
+  expect_equal(dose$ID, c("1", "2", "3"))
+  expect_equal(dose$triage_state, c("accept", "reject", "accept"))
+  expect_equal(dose$decided_for, c("finding", "subject", "finding"))
+  expect_equal(unique(dose$triage_comment), "ask the programmer")
+
+  none <- export_subject_decisions(findings)
+  expect_true(all(none$triage_state == "untriaged"))
+  expect_true(all(none$decided_for == "finding"))
+})
+
+test_that("a subject decision lasts while the check still flags the subject", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$EVID == 1 & data$ID %in% 1:2] <- 0
+  first <- run_nmpk_checks(data)
+  own <- data.frame(
+    check_id = "CORE-DOSE-001", ID = c("1", "2"),
+    triage_state = c("accept", "reject")
+  )
+  expect_equal(current_subject_decisions(own, first), own)
+
+  data$AMT[data$EVID == 1 & data$ID == 2] <- 100 # subject 2 is corrected
+  second <- run_nmpk_checks(data)
+  expect_equal(current_subject_decisions(own, second)$ID, "1")
+  expect_equal(nrow(current_subject_decisions(own, NULL)), 0)
+})

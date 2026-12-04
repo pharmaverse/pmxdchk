@@ -122,3 +122,31 @@ test_that("the upload module takes the covariates and unmapped columns", {
     expect_equal(dataset$covariates$categorical, "SEX")
   })
 })
+
+test_that("a decision can be made for one subject of a finding", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$EVID == 1 & data$ID %in% 1:3] <- 0
+  results <- shiny::reactiveVal(NULL)
+  shiny::testServer(
+    mod_findings_server,
+    args = list(results_r = results),
+    {
+      results(run_nmpk_checks(data))
+      session$flushReact()
+      selected("CORE-DOSE-001")
+      session$setInputs(state = "accept", subject = "2")
+      session$setInputs(subject_reject = 1)
+      expect_equal(subject_states()$ID, "2")
+      expect_equal(subject_states()$triage_state, "reject")
+
+      decisions <- read.csv(output$dl_subjects, colClasses = "character")
+      dose <- decisions[decisions$check_id == "CORE-DOSE-001", ]
+      expect_equal(dose$triage_state, c("accept", "reject", "accept"))
+
+      session$setInputs(subject_accept = 1)
+      expect_equal(subject_states()$triage_state, "accept")
+      session$setInputs(subject_clear = 1)
+      expect_equal(nrow(subject_states()), 0)
+    }
+  )
+})

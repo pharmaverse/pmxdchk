@@ -10,6 +10,7 @@ write_check_report(
   title = "Dataset check report",
   detail = c("review", "all"),
   triage = NULL,
+  subject_triage = NULL,
   max_rows = 50,
   max_subjects = 6,
   plots = TRUE
@@ -30,6 +31,11 @@ check is listed in the report either way.}
 \code{check_id}, \code{triage_state} (\code{"accept"}: issue to fix, \code{"reject"}: not an
 issue, \code{"untriaged"}), and \code{triage_comment}, such as the findings exported
 by the app.}
+
+\item{subject_triage}{Optional data frame of decisions made for single
+subjects of a finding, with the columns \code{check_id}, \code{ID}, and
+\code{triage_state}. A subject without one follows the decision on the
+finding.}
 
 \item{max_rows}{Maximum number of rows shown per table. A longer table is
 cut, and the report says so.}
