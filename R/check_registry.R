@@ -109,9 +109,9 @@ register_builtin_checks <- function() {
     min_vars = character(),
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
-      "ID, TIME, EVID, MDV, DV, AMT, RATE, II, ADDL, CMT, and DVID must ",
-      "contain only values that parse as numbers. NONMEM cannot read ",
-      "character values in these items."
+      "ID, TIME, NTIME, EVID, MDV, DV, AMT, RATE, DUR, II, ADDL, SS, CMT, ",
+      "and DVID must contain only values that parse as numbers. NONMEM ",
+      "cannot read character values in these items."
     ),
     guidance = paste0(
       "Look for text placeholders such as 'BLQ' or '<LLOQ' and for ",

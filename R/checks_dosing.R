@@ -8,11 +8,11 @@
 #' @return A partial check result.
 #' @noRd
 check_dose_amt_validity <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  amt <- suppressWarnings(as.numeric(data$AMT))
+  evid <- data$EVID
+  amt <- data$AMT
 
-  bad_dose <- evid %in% c(1, 4) & (is.na(amt) | amt <= 0)
-  bad_obs <- evid == 0 & !is.na(amt) & amt != 0
+  bad_dose <- is_dose(evid) & (is.na(amt) | amt <= 0)
+  bad_obs <- is_obs(evid) & !is.na(amt) & amt != 0
   flagged <- which(bad_dose | bad_obs)
 
   if (length(flagged) == 0) {
@@ -41,9 +41,9 @@ check_dose_amt_validity <- function(data, thresholds) {
 #' @importFrom stats mad median
 #' @noRd
 check_dose_distribution <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  amt <- suppressWarnings(as.numeric(data$AMT))
-  dose <- which(evid %in% c(1, 4) & !is.na(amt) & amt > 0)
+  evid <- data$EVID
+  amt <- data$AMT
+  dose <- which(is_dose(evid) & !is.na(amt) & amt > 0)
   if (length(dose) < 3) {
     return(result_skip("Too few dose records for distribution review."))
   }
@@ -81,9 +81,9 @@ check_dose_distribution <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_dose_obs_no_dose <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  obs_ids <- unique(data$ID[evid %in% 0])
-  dose_ids <- unique(data$ID[evid %in% c(1, 4)])
+  evid <- data$EVID
+  obs_ids <- unique(data$ID[is_obs(evid)])
+  dose_ids <- unique(data$ID[is_dose(evid)])
   bad <- setdiff(obs_ids, dose_ids)
 
   if (length(bad) == 0) {
@@ -103,11 +103,11 @@ check_dose_obs_no_dose <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_dose_dose_no_obs <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
-  dv <- suppressWarnings(as.numeric(data$DV))
-  dose_ids <- unique(data$ID[evid %in% c(1, 4)])
-  qobs_ids <- unique(data$ID[evid %in% 0 & mdv %in% 0 & !is.na(dv)])
+  evid <- data$EVID
+  mdv <- data$MDV
+  dv <- data$DV
+  dose_ids <- unique(data$ID[is_dose(evid)])
+  qobs_ids <- unique(data$ID[is_obs(evid) & mdv %in% 0 & !is.na(dv)])
   bad <- setdiff(dose_ids, qobs_ids)
 
   if (length(bad) == 0) {
@@ -135,16 +135,16 @@ check_dose_addl_ii <- function(data, thresholds) {
   if (!"ADDL" %in% names(data)) {
     return(result_skip("No ADDL variable present."))
   }
-  addl <- suppressWarnings(as.numeric(data$ADDL))
+  addl <- data$ADDL
   ii <- if ("II" %in% names(data)) {
-    suppressWarnings(as.numeric(data$II))
+    data$II
   } else {
     rep(NA_real_, nrow(data))
   }
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  evid <- data$EVID
   have <- !is.na(addl)
   bad_addl <- have & (addl < 0 | addl != round(addl))
-  bad_nondose <- have & addl > 0 & !(evid %in% c(1, 4))
+  bad_nondose <- have & addl > 0 & !(is_dose(evid))
   bad_ii <- have & addl > 0 & (is.na(ii) | ii <= 0)
   flagged <- which(bad_addl | bad_nondose | bad_ii)
 
@@ -173,19 +173,19 @@ check_dose_rate_dur <- function(data, thresholds) {
   if (!"RATE" %in% names(data) && !"DUR" %in% names(data)) {
     return(result_skip("No RATE/DUR variable present."))
   }
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  evid <- data$EVID
   rate <- if ("RATE" %in% names(data)) {
-    suppressWarnings(as.numeric(data$RATE))
+    data$RATE
   } else {
     rep(NA_real_, nrow(data))
   }
   dur <- if ("DUR" %in% names(data)) {
-    suppressWarnings(as.numeric(data$DUR))
+    data$DUR
   } else {
     rep(NA_real_, nrow(data))
   }
-  amt <- suppressWarnings(as.numeric(data$AMT))
-  is_dose <- evid %in% c(1, 4)
+  amt <- data$AMT
+  is_dose <- is_dose(evid)
   issue <- rep(NA_character_, nrow(data))
   issue[
     is_dose & "DUR" %in% names(data) & rate %in% -2 & is.na(dur)
@@ -226,15 +226,15 @@ check_dose_ss <- function(data, thresholds) {
   if (!"SS" %in% names(data)) {
     return(result_skip("No SS variable present."))
   }
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  ss <- suppressWarnings(as.numeric(data$SS))
+  evid <- data$EVID
+  ss <- data$SS
   has_ii <- "II" %in% names(data)
   ii <- if (has_ii) {
-    suppressWarnings(as.numeric(data$II))
+    data$II
   } else {
     rep(NA_real_, nrow(data))
   }
-  is_dose <- evid %in% c(1, 4)
+  is_dose <- is_dose(evid)
 
   bad_val <- !is.na(ss) & !(ss %in% c(0, 1))
   bad_nondose <- !is_dose & !is.na(ss) & ss == 1

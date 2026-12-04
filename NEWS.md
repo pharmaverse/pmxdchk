@@ -41,14 +41,19 @@
   description. `check_catalogue()` has a `needs` column in place of
   `study_types`.
 * New `write_check_report()` writes the findings to a single HTML file: key
-  figures and the outcome of the checks, the checks to review, the rule,
-  guidance, and affected records and subjects of each one, and the run
-  information. With `data`, it also draws the concentration-time profiles
-  of all subjects with the flagged observations marked, and the profiles of
-  the subjects of each finding. It needs no pandoc or LaTeX; print the file
-  from a browser to get a PDF.
-* `run_nmpk_checks()` also returns the thresholds, the mapping, and the time
-  of the run as attributes of the findings.
+  figures and the outcome of the checks, the concentration-time profiles of
+  all subjects with the flagged observations marked, the checks to review,
+  the rule, guidance, subject profiles, and affected records of each one,
+  and the run information. It needs no pandoc or LaTeX; print the file from
+  a browser to get a PDF.
+* The findings of `run_nmpk_checks()` carry what a report needs, as
+  attributes: the dataset as it was checked and as it was given, its
+  mapping and name (new `dataset` argument), the thresholds, and the time
+  of the run.
+* The dataset is prepared once, before any check: the mapping is applied
+  and `TIME`, `NTIME`, `EVID`, `MDV`, `DV`, `AMT`, `RATE`, `DUR`, `II`,
+  `ADDL`, and `SS` are converted to numbers. CORE-STRUCT-002 also reports
+  values of `NTIME`, `DUR`, and `SS` that are not numbers.
 * `guess_mapping()` is exported: it proposes the mapping from CDISC ADPPK and
   other common column names to the NONMEM names, as the app does.
 * Findings have a `unit` column that states what `n_flagged` counts (records,

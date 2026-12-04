@@ -66,7 +66,7 @@ test_that("triage decisions survive a re-run that leaves the finding as is", {
   results <- shiny::reactiveVal(NULL)
   shiny::testServer(
     mod_findings_server,
-    args = list(data_r = shiny::reactive(data), results_r = results),
+    args = list(results_r = results),
     {
       results(run(4))
       session$flushReact()

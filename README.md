@@ -56,11 +56,8 @@ mapping <- guess_mapping(names(adppk_corrupted))
 findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
 findings[findings$status == "flag", c("check_id", "severity", "message")]
 
-# A report of the findings, as one HTML file; `data` adds the plots
-write_check_report(
-  findings, "check_report.html",
-  data = adppk_corrupted, dataset = "adppk_corrupted"
-)
+# A report of the findings, with plots, as one HTML file
+write_check_report(findings, "check_report.html")
 
 # The rule and guidance of every check
 check_catalogue()

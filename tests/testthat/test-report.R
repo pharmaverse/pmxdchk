@@ -2,16 +2,15 @@ report_findings <- function() {
   data <- make_multidose_nmpk()
   data$AMT[data$ID == 1 & data$EVID == 1] <- 0
   data <- data[!(data$ID == 2 & data$EVID == 1), ]
-  run_nmpk_checks(data)
+  names(data)[names(data) == "ID"] <- "USUBJIDN"
+  run_nmpk_checks(
+    data,
+    mapping = c(ID = "USUBJIDN"), dataset = "study1.csv"
+  )
 }
 
-report_html <- function(findings, ...) {
-  run <- list(
-    dataset = "study1.csv", time = attr(findings, "run_time"),
-    study_type = attr(findings, "study_type"),
-    thresholds = attr(findings, "thresholds"), mapping = c(ID = "USUBJIDN")
-  )
-  report <- build_check_report(findings, run, ...)
+report_html <- function(findings, ..., plots = FALSE) {
+  report <- build_check_report(findings, ..., plots = plots)
   as.character(htmltools::renderTags(report)$html)
 }
 
@@ -20,7 +19,7 @@ test_that("run_nmpk_checks records how the checks were run", {
     make_clean_nmpk(), thresholds = list(outlier_nmad = 4)
   )
   expect_equal(attr(findings, "thresholds")$outlier_nmad, 4)
-  expect_null(attr(findings, "mapping"))
+  expect_null(attr(findings, "dataset")$mapping)
   expect_s3_class(attr(findings, "run_time"), "POSIXct")
 })
 
@@ -79,9 +78,7 @@ test_that("write_check_report writes one self-contained file", {
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE))
   file <- file.path(dir, "report.html")
-  out <- withVisible(
-    write_check_report(report_findings(), file, dataset = "study1.csv")
-  )
+  out <- withVisible(write_check_report(report_findings(), file))
   expect_false(out$visible)
   expect_equal(out$value, file)
   expect_equal(list.files(dir, recursive = TRUE), "report.html")
@@ -102,9 +99,7 @@ test_that("the report module downloads the report with the chosen options", {
     mod_report_server,
     args = list(
       results_r = shiny::reactive(findings),
-      triage_r = shiny::reactive(triage),
-      run_r = shiny::reactive(list(dataset = "study1.csv")),
-      data_r = shiny::reactive(make_multidose_nmpk())
+      triage_r = shiny::reactive(triage)
     ),
     {
       session$setInputs(
@@ -144,7 +139,7 @@ test_that("the report shows key figures, the outcome bar, and links", {
   expect_match(html, "id=\"CORE-DOSE-001\"", fixed = TRUE)
 })
 
-test_that("the report draws plots only when the dataset is given", {
+test_that("the report draws plots unless they are switched off", {
   data <- make_multidose_nmpk()
   data$AMT[data$EVID == 1] <- 0 # six flagged dose records, one per subject
   data$DV[data$ID == 3 & data$EVID == 0][2] <- 5000 # a flagged observation
@@ -155,7 +150,7 @@ test_that("the report draws plots only when the dataset is given", {
   expect_equal(n_images(without), 0)
   expect_no_match(without, "Dataset at a glance", fixed = TRUE)
 
-  with <- report_html(findings, data = data, max_subjects = 2)
+  with <- report_html(findings, max_subjects = 2, plots = TRUE)
   expect_match(with, "Dataset at a glance", fixed = TRUE)
   expect_match(with, "data:image/png;base64", fixed = TRUE)
   expect_match(
@@ -174,14 +169,14 @@ test_that("plot_finding_profiles draws one panel per subject", {
   expect_null(plot_finding_profiles(data[data$EVID == 1, ], "1"))
 })
 
-test_that("write_check_report maps the dataset before drawing it", {
+test_that("write_check_report draws a dataset that needed a mapping", {
   raw <- make_multidose_nmpk()
   names(raw)[names(raw) == "TIME"] <- "AFRLT"
   raw$DV[raw$ID == 3 & raw$EVID == 0][2] <- 5000
   findings <- run_nmpk_checks(raw, mapping = c(TIME = "AFRLT"))
   file <- tempfile(fileext = ".html")
   on.exit(unlink(file))
-  write_check_report(findings, file, data = raw)
+  write_check_report(findings, file)
   html <- paste(readLines(file, warn = FALSE), collapse = "\n")
   expect_match(html, "Dataset at a glance", fixed = TRUE)
   expect_match(html, "mapping: TIME", fixed = TRUE)

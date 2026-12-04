@@ -3,19 +3,14 @@
 #' Writes the findings of [run_nmpk_checks()] to a single HTML file: key figures
 #' and the outcome of the checks at a glance, the findings to review, and for
 #' each one the rule that was applied, what to do about it, and the affected
-#' records and subjects. When the dataset is given, the report also shows the
-#' concentration-time profiles of all subjects with the flagged observations
-#' marked, and the profiles of the subjects of each finding. The file needs no
-#' other file and no software beyond a web browser; print it from the browser
-#' to get a PDF.
+#' records and subjects. The report also shows the concentration-time profiles
+#' of all subjects with the flagged observations marked, and the profiles of
+#' the subjects of each finding. The file needs no other file and no software
+#' beyond a web browser; print it from the browser to get a PDF.
 #'
 #' @param findings The findings returned by [run_nmpk_checks()].
 #' @param file Path of the HTML file to write.
-#' @param data The dataset that was checked, as it was passed to
-#'   [run_nmpk_checks()]. It is needed for the plots; without it the report has
-#'   none.
 #' @param title Title of the report.
-#' @param dataset Name of the dataset that was checked, shown in the report.
 #' @param detail Which checks are described in detail: `"review"` for the
 #'   checks that flagged or failed, `"all"` for every check that ran. Every
 #'   check is listed in the report either way.
@@ -27,6 +22,7 @@
 #'   cut, and the report says so.
 #' @param max_subjects Maximum number of subjects whose profile is drawn per
 #'   finding.
+#' @param plots Whether to include the plots.
 #'
 #' @return `file`, invisibly.
 #' @export
@@ -36,30 +32,19 @@
 #'   mapping = guess_mapping(names(adppk_corrupted))
 #' )
 #' file <- tempfile(fileext = ".html")
-#' write_check_report(findings, file, dataset = "adppk_corrupted")
+#' write_check_report(findings, file)
 write_check_report <- function(findings, file,
-                               data = NULL,
                                title = "Dataset check report",
-                               dataset = NULL,
                                detail = c("review", "all"),
                                triage = NULL,
                                max_rows = 50,
-                               max_subjects = 6) {
+                               max_subjects = 6,
+                               plots = TRUE) {
   detail <- match.arg(detail)
-  run <- list(
-    dataset = dataset,
-    time = attr(findings, "run_time"),
-    study_type = attr(findings, "study_type"),
-    thresholds = attr(findings, "thresholds"),
-    mapping = attr(findings, "mapping")
-  )
-  if (!is.null(data)) {
-    data <- apply_mapping(data, attr(findings, "mapping"))
-  }
   report <- build_check_report(
-    findings, run,
+    findings,
     title = title, detail = detail, triage = triage, max_rows = max_rows,
-    data = data, max_subjects = max_subjects
+    max_subjects = max_subjects, plots = plots
   )
   htmltools::save_html(report, file)
   invisible(file)
@@ -80,29 +65,32 @@ order_findings <- function(findings) {
 
 #' Build the check report
 #'
-#' @param findings The findings tibble, with the check results attached.
-#' @param run How the findings were produced, see `export_run_info()`.
+#' @param findings The findings of [run_nmpk_checks()].
 #' @param title Title of the report.
 #' @param detail `"review"` or `"all"`, see [write_check_report()].
 #' @param triage Optional data frame with `check_id`, `triage_state`, and
 #'   `triage_comment`.
 #' @param max_rows Maximum number of rows shown per table.
-#' @param data Optional mapped dataset, in the row order that was checked; the
-#'   plots are drawn from it.
 #' @param max_subjects Maximum number of subject profiles per finding.
+#' @param plots Whether to include the plots.
 #' @return A tag list holding the report.
 #' @noRd
-build_check_report <- function(findings, run, title = "Dataset check report",
+build_check_report <- function(findings, title = "Dataset check report",
                                detail = "review", triage = NULL,
-                               max_rows = 50, data = NULL, max_subjects = 6) {
+                               max_rows = 50, max_subjects = 6,
+                               plots = TRUE) {
   tags <- htmltools::tags
   results <- attr(findings, "results")
-  findings <- findings[order_findings(findings), ]
-  review <- findings$status %in% c("flag", "error")
-  decision <- report_decisions(findings$check_id, triage)
+  dataset <- attr(findings, "dataset")
+  run_info <- export_run_info(findings)
+  run_time <- attr(findings, "run_time")
+  data <- if (isTRUE(plots)) dataset$data
   if (!all(c("ID", "TIME", "DV", "EVID") %in% names(data))) {
     data <- NULL
   }
+  findings <- findings[order_findings(findings), ]
+  review <- findings$status %in% c("flag", "error")
+  decision <- report_decisions(findings$check_id, triage)
 
   listing <- data.frame(
     Check = findings$check_id,
@@ -141,7 +129,7 @@ build_check_report <- function(findings, run, title = "Dataset check report",
       tags$p(
         class = "muted",
         paste(
-          c(run$dataset, format(run$time, "%Y-%m-%d %H:%M")),
+          c(dataset$name, format(run_time, "%Y-%m-%d %H:%M")),
           collapse = " \u00b7 "
         )
       ),
@@ -186,7 +174,7 @@ build_check_report <- function(findings, run, title = "Dataset check report",
         listing[, setdiff(names(listing), c("Decision", "Comment"))]
       ),
       tags$h2("Run information"),
-      report_table(export_run_info(run, findings))
+      report_table(run_info)
     )
   )
 }

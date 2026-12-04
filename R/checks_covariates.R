@@ -256,7 +256,7 @@ check_cov_time_varying <- function(data, thresholds) {
   if (length(cand) == 0) {
     return(result_skip("No time-varying covariates detected."))
   }
-  time <- suppressWarnings(as.numeric(data$TIME))
+  time <- data$TIME
   ord <- order(as.character(data$ID), time)
   same_id <- c(FALSE, data$ID[ord][-1] == data$ID[ord][-length(ord)])
 

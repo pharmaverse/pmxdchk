@@ -60,7 +60,7 @@ test_that("export_flagged_records returns rows of the uploaded dataset", {
   raw$DV[1] <- 5 # a DV value on a dose record
   raw$AMT[5] <- 0
   findings <- run_nmpk_checks(raw, mapping = c(TIME = "AFRLT"))
-  out <- export_flagged_records(attr(findings, "results"), raw)
+  out <- export_flagged_records(findings)
   expect_named(out, c("check_id", "dataset_row", "issue", names(raw)))
   expect_equal(
     out$dataset_row[out$check_id == "CORE-DOSE-001"], "5"
@@ -69,9 +69,7 @@ test_that("export_flagged_records returns rows of the uploaded dataset", {
     out$issue[out$check_id == "CORE-OBS-001"], "dose record with a DV value"
   )
   clean <- run_nmpk_checks(make_clean_nmpk())
-  expect_equal(
-    nrow(export_flagged_records(attr(clean, "results"), make_clean_nmpk())), 0
-  )
+  expect_equal(nrow(export_flagged_records(clean)), 0)
 })
 
 test_that("export_finding_tables covers subject-level findings", {
@@ -79,7 +77,7 @@ test_that("export_finding_tables covers subject-level findings", {
   data <- data[!(data$ID == 2 & data$EVID == 1), ]
   data$AGE[data$ID == 4] <- 900
   findings <- run_nmpk_checks(data)
-  out <- export_finding_tables(attr(findings, "results"))
+  out <- export_finding_tables(findings)
   expect_true(all(c("check_id", "table", "ID") %in% names(out)))
   expect_equal(
     out$ID[out$check_id == "CORE-DOSE-003" & out$table == "subjects"], "2"
@@ -89,15 +87,13 @@ test_that("export_finding_tables covers subject-level findings", {
 })
 
 test_that("export_run_info records how the findings were produced", {
-  findings <- run_nmpk_checks(make_clean_nmpk())
-  info <- export_run_info(
-    list(
-      dataset = "study1.csv", time = as.POSIXct("2026-01-01 10:00:00"),
-      study_type = c("All", "Single Dose"),
-      thresholds = default_thresholds(), mapping = c(ID = "USUBJIDN")
-    ),
-    findings
+  raw <- make_clean_nmpk()
+  names(raw)[names(raw) == "ID"] <- "USUBJIDN"
+  findings <- run_nmpk_checks(
+    raw,
+    mapping = c(ID = "USUBJIDN"), dataset = "study1.csv"
   )
+  info <- export_run_info(findings)
   value <- stats::setNames(info$value, info$item)
   expect_equal(value[["dataset"]], "study1.csv")
   expect_equal(value[["study type"]], "All, Single Dose")
@@ -159,4 +155,13 @@ test_that("read_nmpk_file counts rows with the wrong number of fields", {
   on.exit(unlink(path))
   writeLines(c("ID,TIME,DV", "1,0,5", "1,1", "1,2,4,9"), path)
   expect_equal(attr(read_nmpk_file(path), "n_problems"), 2L)
+})
+
+test_that("export_flagged_records keeps the values as they were uploaded", {
+  raw <- make_clean_nmpk()
+  raw$DV <- as.character(raw$DV)
+  raw$DV[2] <- "BLQ" # an observation with MDV = 0
+  findings <- run_nmpk_checks(raw)
+  out <- export_flagged_records(findings)
+  expect_equal(out$DV[out$check_id == "CORE-OBS-001"], "BLQ")
 })

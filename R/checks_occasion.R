@@ -12,7 +12,7 @@ check_occ_consistency <- function(data, thresholds) {
   if (is.na(occ_col)) {
     return(result_skip("No occasion/dose-number/period variable present."))
   }
-  time <- suppressWarnings(as.numeric(data$TIME))
+  time <- data$TIME
   occ <- suppressWarnings(as.numeric(data[[occ_col]]))
 
   flagged <- integer(0)

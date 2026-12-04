@@ -68,6 +68,8 @@ resolve_thresholds <- function(thresholds) {
 #' infusion check on a dataset without `RATE`, reports that it was skipped.
 #'
 #' @param data A data frame of a NONMEM-style (NMPK) dataset.
+#' @param dataset Optional name of the dataset, shown in reports and exports.
+#'   By default the name of the object passed as `data`.
 #' @param mapping Optional named character vector mapping canonical variable
 #'   names to user column names (`c(ID = "USUBJID", TIME = "TAFD")`). When
 #'   `NULL`, columns are assumed to already use canonical names. A column that
@@ -79,13 +81,14 @@ resolve_thresholds <- function(thresholds) {
 #'
 #' @return A tibble with one row per check: `check_id`, `title`, `domain`,
 #'   `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
-#'   example `"record"` or `"subject"`), `message`. How the checks were run is
-#'   attached as the attributes `"thresholds"`, `"mapping"`, and `"run_time"`,
-#'   with the study types inferred by [infer_study_type()] as `"study_type"`,
-#'   and the full result of each check (its flagged records, subject list,
-#'   and summary table) as the `"results"` attribute, a list named by check
-#'   ID. [write_check_report()] turns the findings into a
-#'   report.
+#'   example `"record"` or `"subject"`), `message`. The findings carry what
+#'   is needed to report on them, as attributes: `"results"`, the full result
+#'   of each check (its flagged records, subject list, and summary table) in
+#'   a list named by check ID; `"dataset"`, the dataset as it was checked
+#'   (`data`), as it was given (`raw`), its `mapping`, and its `name`;
+#'   `"thresholds"`; `"run_time"`; and `"study_type"`, the study types
+#'   inferred by [infer_study_type()]. [write_check_report()] turns the
+#'   findings into a report.
 #' @export
 #' @examples
 #' df <- data.frame(
@@ -94,22 +97,25 @@ resolve_thresholds <- function(thresholds) {
 #' )
 #' run_nmpk_checks(df)
 run_nmpk_checks <- function(data, mapping = NULL,
-                            thresholds = default_thresholds()) {
+                            thresholds = default_thresholds(),
+                            dataset = NULL) {
   thresholds <- resolve_thresholds(thresholds)
-  data <- apply_mapping(data, mapping)
-  data[[".rowid"]] <- seq_len(nrow(data))
+  if (is.null(dataset) && is.name(substitute(data))) {
+    dataset <- deparse(substitute(data))
+  }
+  dataset <- prepare_dataset(data, mapping, dataset)
   specs <- order_checks(check_registry())
 
   results <- list()
   for (spec in specs) {
-    results[[spec$id]] <- run_one_check(spec, data, results, thresholds)
+    results[[spec$id]] <- run_one_check(spec, dataset, results, thresholds)
   }
 
   findings <- results_to_tibble(results)
   inferred <- results[["CORE-STUDYTYPE-001"]]$summary_table
   attr(findings, "study_type") <- inferred$study_type[inferred$applicable]
+  attr(findings, "dataset") <- dataset
   attr(findings, "thresholds") <- thresholds
-  attr(findings, "mapping") <- mapping
   attr(findings, "run_time") <- Sys.time()
   attr(findings, "results") <- results
   findings
@@ -165,12 +171,13 @@ order_checks <- function(registry) {
 #' Run a single check, handling skip and error states
 #'
 #' @param spec A registry entry.
-#' @param data The mapped dataset.
+#' @param dataset The prepared dataset, see `prepare_dataset()`.
 #' @param results Results accumulated so far (for prerequisite evaluation).
 #' @param thresholds The thresholds list.
 #' @return A `new_check_result()` object.
 #' @noRd
-run_one_check <- function(spec, data, results, thresholds) {
+run_one_check <- function(spec, dataset, results, thresholds) {
+  data <- dataset$data
   blocked <- intersect(spec$requires, names(results))
   blocked <- blocked[vapply(
     results[blocked], function(r) r$status %in% c("skip", "error"), logical(1)
@@ -193,6 +200,9 @@ run_one_check <- function(spec, data, results, thresholds) {
   args <- list(data, thresholds)
   if ("results" %in% names(formals(spec$fn))) {
     args$results <- results
+  }
+  if ("dataset" %in% names(formals(spec$fn))) {
+    args$dataset <- dataset
   }
   partial <- tryCatch(
     do.call(spec$fn, args),

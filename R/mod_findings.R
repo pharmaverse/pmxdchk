@@ -75,13 +75,14 @@ unchanged_findings <- function(old, new) {
 
 #' Flagged records of every check, as rows of the uploaded dataset
 #'
-#' @param results A list of `pmxdchk_check_result` objects.
-#' @param raw The dataset as it was uploaded, before variable mapping.
+#' @param findings The findings of [run_nmpk_checks()].
 #' @return A tibble of character columns: `check_id`, `dataset_row`, the
-#'   diagnostic columns added by the checks, then the columns of `raw`.
+#'   diagnostic columns added by the checks, then the columns of the dataset
+#'   as it was given.
 #' @noRd
-export_flagged_records <- function(results, raw) {
-  rows <- lapply(results, function(r) {
+export_flagged_records <- function(findings) {
+  raw <- attr(findings, "dataset")$raw
+  rows <- lapply(attr(findings, "results"), function(r) {
     fr <- r$flagged_records
     if (is.null(fr) || nrow(fr) == 0) {
       return(NULL)
@@ -102,12 +103,14 @@ export_flagged_records <- function(results, raw) {
 
 #' Subject and summary tables of the checks to review
 #'
-#' @param results A list of `pmxdchk_check_result` objects.
+#' @param findings The findings of [run_nmpk_checks()].
 #' @return A tibble of character columns: `check_id`, `table` (`"subjects"` or
 #'   `"summary"`), then the columns of the tables.
 #' @noRd
-export_finding_tables <- function(results) {
-  review <- Filter(function(r) r$status %in% c("flag", "error"), results)
+export_finding_tables <- function(findings) {
+  review <- Filter(
+    function(r) r$status %in% c("flag", "error"), attr(findings, "results")
+  )
   dplyr::bind_rows(lapply(review, function(r) {
     tables <- list(subjects = r$subject_list, summary = r$summary_table)
     tables <- Filter(function(t) !is.null(t) && nrow(t) > 0, tables)
@@ -121,12 +124,15 @@ export_finding_tables <- function(results) {
 
 #' How a set of findings was produced
 #'
-#' @param run A list with `dataset`, `time`, `study_type`, `thresholds`, and
-#'   `mapping`; an element that is `NULL` is left out.
-#' @param findings The findings tibble of that run.
-#' @return A tibble with columns `item` and `value`.
+#' @param findings The findings of [run_nmpk_checks()].
+#' @return A tibble with columns `item` and `value`: the dataset, the time of
+#'   the run, the package version, the inferred study type, the number of
+#'   checks, the thresholds, and the variable mapping. An item that is not
+#'   known is left out.
 #' @noRd
-export_run_info <- function(run, findings) {
+export_run_info <- function(findings) {
+  dataset <- attr(findings, "dataset")
+  study_type <- attr(findings, "study_type")
   version <- tryCatch(
     as.character(getNamespaceVersion("pmxdchk")),
     error = function(e) NA_character_
@@ -137,16 +143,16 @@ export_run_info <- function(run, findings) {
     )
   }
   info <- c(
-    "dataset" = run$dataset,
-    "run time" = format(run$time, "%Y-%m-%d %H:%M:%S %Z"),
+    "dataset" = dataset$name,
+    "run time" = format(attr(findings, "run_time"), "%Y-%m-%d %H:%M:%S %Z"),
     "pmxdchk version" = version,
-    "study type" = if (!is.null(run$study_type)) {
-      paste(run$study_type, collapse = ", ")
+    "study type" = if (!is.null(study_type)) {
+      paste(study_type, collapse = ", ")
     },
     "checks run" = nrow(findings),
     "checks to review" = sum(findings$status %in% c("flag", "error")),
-    prefixed(run$thresholds, "threshold:"),
-    prefixed(run$mapping, "mapping:")
+    prefixed(attr(findings, "thresholds"), "threshold:"),
+    prefixed(dataset$mapping, "mapping:")
   )
   tibble::tibble(item = names(info), value = unname(info))
 }
@@ -268,21 +274,14 @@ mod_findings_ui <- function(id) {
 #' Findings review module server
 #'
 #' @param id Module id.
-#' @param data_r A reactive returning the mapped dataset.
-#' @param results_r A reactive returning the findings tibble from
-#'   [run_nmpk_checks()] (with check results attached), or `NULL` when no
-#'   dataset has been checked.
-#' @param raw_r A reactive returning the dataset as it was uploaded; the
-#'   flagged records are exported with its columns.
-#' @param run_r A reactive returning how the findings were produced, see
-#'   `export_run_info()`.
+#' @param results_r A reactive returning the findings of [run_nmpk_checks()],
+#'   or `NULL` when no dataset has been checked.
 #' @return A list of two reactives: `to_profiles` changes to
 #'   `list(check_id, subject, time)` each time the user asks to open the profile
 #'   browser from a finding; `triage` returns the review decisions as a data
 #'   frame with `check_id`, `triage_state`, and `triage_comment`.
 #' @noRd
-mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
-                                run_r = reactive(NULL)) {
+mod_findings_server <- function(id, results_r) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     states <- reactiveVal(character())
@@ -560,7 +559,7 @@ mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
     output$plot <- renderPlot({
       r <- selected_result()
       req(input$subject %in% affected())
-      d <- add_review_columns(data_r())
+      d <- add_review_columns(attr(results_r(), "dataset")$data)
       sub <- d[as.character(d$ID) == input$subject, , drop = FALSE]
       sub$flagged <- sub$.rowid %in% r$flagged_records[[".rowid"]]
       p <- plot_subject_profile(sub, input$subject)
@@ -609,25 +608,19 @@ mod_findings_server <- function(id, data_r, results_r, raw_r = data_r,
     output$dl_flagged <- downloadHandler(
       filename = function() "pmxdchk_flagged_records.csv",
       content = function(file) {
-        readr::write_csv(
-          export_flagged_records(attr(results_r(), "results"), raw_r()), file,
-          na = ""
-        )
+        readr::write_csv(export_flagged_records(results_r()), file, na = "")
       }
     )
     output$dl_tables <- downloadHandler(
       filename = function() "pmxdchk_subject_and_summary_tables.csv",
       content = function(file) {
-        readr::write_csv(
-          export_finding_tables(attr(results_r(), "results")), file,
-          na = ""
-        )
+        readr::write_csv(export_finding_tables(results_r()), file, na = "")
       }
     )
     output$dl_run <- downloadHandler(
       filename = function() "pmxdchk_run_information.csv",
       content = function(file) {
-        readr::write_csv(export_run_info(req(run_r()), findings()), file)
+        readr::write_csv(export_run_info(results_r()), file)
       }
     )
 

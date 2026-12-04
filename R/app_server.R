@@ -16,13 +16,9 @@ app_server <- function(input, output, session) {
 
   ready <- reactive(!is.null(upload()))
   results_rv <- reactiveVal(NULL)
-  last_run <- reactiveVal(NULL)
 
   # Results belong to one dataset: drop them when another one is confirmed.
-  observeEvent(upload(), {
-    results_rv(NULL)
-    last_run(NULL)
-  }, ignoreNULL = FALSE)
+  observeEvent(upload(), results_rv(NULL), ignoreNULL = FALSE)
 
   do_run <- function() {
     if (!isTRUE(ready())) {
@@ -43,15 +39,10 @@ app_server <- function(input, output, session) {
       return(invisible())
     }
     res <- withProgress(
-      run_nmpk_checks(data_r(), thresholds = thresholds()),
+      run_nmpk_checks(upload(), thresholds = thresholds()),
       message = "Running checks..."
     )
     results_rv(res)
-    last_run(list(
-      time = Sys.time(),
-      study_type = attr(res, "study_type"),
-      thresholds = thresholds()
-    ))
     bslib::nav_select("main_nav", "Findings", session = session)
   }
   observeEvent(input$run, do_run())
@@ -60,11 +51,8 @@ app_server <- function(input, output, session) {
   output$run_data_ui <- renderUI(run_button("run_data", ready()))
 
   stale <- reactive({
-    lr <- last_run()
-    if (is.null(lr) || is.null(results_rv())) {
-      return(FALSE)
-    }
-    !identical(lr$thresholds, thresholds())
+    res <- results_rv()
+    !is.null(res) && !isTRUE(all.equal(attr(res, "thresholds"), thresholds()))
   })
 
   # One line under the navbar: which dataset is loaded and where the run stands.
@@ -82,7 +70,7 @@ app_server <- function(input, output, session) {
       ui_badge(
         sprintf(
           "%d of %d checks flagged \u00b7 run at %s",
-          n_flag, nrow(res), format(last_run()$time, "%H:%M")
+          n_flag, nrow(res), format(attr(res, "run_time"), "%H:%M")
         ),
         if (n_flag > 0) "danger" else "success"
       )
@@ -121,17 +109,10 @@ app_server <- function(input, output, session) {
   results <- reactive(results_rv())
 
   mod_overview_server("overview", data_r)
-  run_info <- reactive({
-    run <- req(last_run())
-    c(run, list(dataset = upload()$name, mapping = upload()$mapping))
-  })
-  review <- mod_findings_server(
-    "findings", data_r, results,
-    raw_r = reactive(upload()$raw), run_r = run_info
-  )
+  review <- mod_findings_server("findings", results)
   to_profiles <- review$to_profiles
   mod_profile_server("profile", data_r, results, to_profiles)
-  mod_report_server("report", results, review$triage, run_info, data_r)
+  mod_report_server("report", results, review$triage)
 
   observeEvent(to_profiles(), {
     bslib::nav_select("main_nav", "Profiles", session = session)

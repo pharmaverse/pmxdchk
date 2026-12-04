@@ -138,18 +138,15 @@ findings$n_flagged[findings$check_id == "CORE-OBS-005"]
 ## Write a report
 
 `write_check_report()` writes the findings to a single HTML file: key
-figures, the checks to review, the rule, guidance, and affected records and
-subjects of each one, and how the checks were run. Pass the dataset as
-`data` to add the plots: the concentration-time profiles of all subjects
-with the flagged observations marked, and the profiles of the subjects of
-each finding. The file needs nothing but a web browser to read, and prints
-to PDF from there.
+figures, the concentration-time profiles of all subjects with the flagged
+observations marked, the checks to review, and for each one the rule, the
+guidance, the profiles of its subjects, and the affected records. It ends
+with how the checks were run. The findings carry the dataset, so nothing
+else has to be passed. The file needs nothing but a web browser to read,
+and prints to PDF from there.
 
 ```{r, eval = FALSE}
-write_check_report(
-  findings, "check_report.html",
-  data = adppk_corrupted, dataset = "adppk_corrupted"
-)
+write_check_report(findings, "check_report.html")
 ```
 
 ## The check catalogue

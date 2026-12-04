@@ -98,9 +98,8 @@ read_nmpk_file <- function(path) {
 #' Data upload module server
 #'
 #' @param id Module id.
-#' @return A reactive returning `list(data, raw, mapping, name)` once the user
-#'   confirms the mapping, where `data` uses canonical variable names and `raw`
-#'   is the dataset as it was loaded. It returns `NULL` again as soon as a
+#' @return A reactive returning the prepared dataset (see `prepare_dataset()`)
+#'   once the user confirms the mapping. It returns `NULL` again as soon as a
 #'   different dataset is loaded.
 #' @noRd
 mod_data_upload_server <- function(id) {
@@ -349,12 +348,7 @@ mod_data_upload_server <- function(id) {
     observeEvent(input$confirm, {
       req(mapping_ok())
       mapping <- current_mapping()
-      confirmed(list(
-        data = apply_mapping(raw(), mapping),
-        raw = raw(),
-        mapping = mapping,
-        name = loaded()$name
-      ))
+      confirmed(prepare_dataset(raw(), mapping, loaded()$name))
     })
 
     reactive(confirmed())
