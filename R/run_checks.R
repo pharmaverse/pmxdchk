@@ -1,20 +1,127 @@
+#' The thresholds of the checks
+#'
+#' Every cutoff a check compares against is declared here, with its default
+#' and the text the app shows for it. `default_thresholds()` and the settings
+#' of the app are built from this list.
+#'
+#' @return A list with one element per threshold: `name`, `default`, `label`,
+#'   `help`, `min` and `step` of the input, `percent` (whether the app shows
+#'   the fraction as a percentage), and `advanced` (whether the app shows it
+#'   only on request).
+#' @noRd
+threshold_specs <- function() {
+  spec <- function(name, default, label, help, min = 0, step = 1,
+                   percent = FALSE, advanced = FALSE) {
+    list(
+      name = name, default = default, label = label, help = help, min = min,
+      step = step, percent = percent, advanced = advanced
+    )
+  }
+  list(
+    spec(
+      "outlier_nmad", 5, "Outlier cutoff (robust |z|)",
+      paste(
+        "Distance from the median, in robust standard deviations (MAD), beyond",
+        "which a concentration, dose, or sampling-time deviation is flagged.",
+        "Higher means fewer flags."
+      ),
+      min = 1, step = 0.5
+    ),
+    spec(
+      "outlier_iqr_k", 3, "Covariate boxplot fence (x IQR)",
+      paste(
+        "Covariate values further than this many interquartile ranges from",
+        "the quartiles are flagged. 1.5 is the usual boxplot whisker; 3 flags",
+        "only far outliers."
+      ),
+      min = 0.5, step = 0.5
+    ),
+    spec(
+      "min_quantifiable_n", 2, "Min quantifiable records",
+      paste(
+        "Minimum quantifiable PK observations required per subject or",
+        "occasion (CORE-OBS-006)."
+      ),
+      min = 1
+    ),
+    spec(
+      "predose_cmax_frac", 0.05, "Predose cutoff (% of Cmax)",
+      paste(
+        "A quantifiable predose concentration above this percentage of the",
+        "subject's Cmax is flagged (CORE-OBS-004)."
+      ),
+      percent = TRUE
+    ),
+    spec(
+      "outlier_min_n", 5, "Min values to assess outliers",
+      paste(
+        "Concentration and covariate outliers are assessed only among at",
+        "least this many values (CORE-OBS-005, CORE-COV-004)."
+      ),
+      min = 3, advanced = TRUE
+    ),
+    spec(
+      "cov_change_frac", 0.5, "Covariate change cutoff (%)",
+      paste(
+        "A time-varying covariate changing by more than this percentage",
+        "between consecutive records of a subject is flagged (CORE-COV-006)."
+      ),
+      step = 5, percent = TRUE, advanced = TRUE
+    ),
+    spec(
+      "rate_dur_tolerance", 0.05, "AMT / RATE against DUR (%)",
+      paste(
+        "AMT / RATE differing from DUR by more than this percentage is",
+        "flagged (CORE-DOSE-006)."
+      ),
+      percent = TRUE, advanced = TRUE
+    ),
+    spec(
+      "study_median_fold", 2, "Cross-study median ratio",
+      paste(
+        "A covariate whose highest and lowest study medians differ by more",
+        "than this factor is flagged (CORE-INT-003)."
+      ),
+      min = 1, step = 0.5, advanced = TRUE
+    ),
+    spec(
+      "analyte_magnitude_fold", 1000, "Analyte magnitude ratio",
+      paste(
+        "Median concentrations of two analytes differing by more than this",
+        "factor are flagged (CORE-CMP-003)."
+      ),
+      min = 1, step = 100, advanced = TRUE
+    )
+  )
+}
+
 #' Default check thresholds
 #'
-#' Conservative, data-driven defaults for checks that take tunable cutoffs.
-#' Passed into every check by [run_nmpk_checks()]; override individual elements
-#' to retune without touching check code.
+#' Conservative defaults for every cutoff the checks compare against. Passed
+#' into every check by [run_nmpk_checks()]; override individual elements to
+#' retune without touching check code.
 #'
-#' @return A named list of thresholds.
+#' @return A named list of thresholds:
+#'   `outlier_nmad`, the robust cutoff for concentration, dose, and
+#'   sampling-time outliers; `outlier_iqr_k`, the boxplot fence multiplier for
+#'   covariate outliers; `min_quantifiable_n`, the minimum number of
+#'   quantifiable records per subject; `predose_cmax_frac`, the predose cutoff
+#'   as a fraction of Cmax; `outlier_min_n`, the smallest group in which
+#'   outliers are assessed; `cov_change_frac`, the relative change of a
+#'   time-varying covariate between two records; `rate_dur_tolerance`, the
+#'   relative difference allowed between `AMT / RATE` and `DUR`;
+#'   `study_median_fold`, the ratio of covariate medians between studies; and
+#'   `analyte_magnitude_fold`, the ratio of median concentrations between
+#'   analytes.
 #' @export
 #' @examples
 #' th <- default_thresholds()
 #' th$min_quantifiable_n <- 3
 default_thresholds <- function() {
-  list(
-    outlier_nmad = 5,        # robust (MAD-based) cutoff for continuous outliers
-    outlier_iqr_k = 3,       # boxplot fence multiplier for covariate outliers
-    min_quantifiable_n = 2,  # minimum quantifiable PK records per subject
-    predose_cmax_frac = 0.05 # predose cutoff as a fraction of Cmax
+  specs <- threshold_specs()
+  stats::setNames(
+    lapply(specs, function(s) s$default),
+    vapply(specs, function(s) s$name, character(1))
   )
 }
 
@@ -79,9 +186,11 @@ resolve_thresholds <- function(thresholds) {
 #'   Elements not supplied fall back to their defaults. Each must be a single
 #'   non-negative number.
 #'
-#' @return A tibble with one row per check: `check_id`, `title`, `domain`,
-#'   `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
-#'   example `"record"` or `"subject"`), `message`. The findings carry what
+#' @return A tibble with one row per check or summary: `check_id`, `title`,
+#'   `domain`, `kind` (`"check"`, or `"summary"` for an entry that describes
+#'   the dataset and never flags), `severity`, `status`, `n_flagged`, `unit`
+#'   (what `n_flagged` counts, for example `"record"` or `"subject"`), and
+#'   `message`. The findings carry what
 #'   is needed to report on them, as attributes: `"results"`, the full result
 #'   of each check (its flagged records, subject list, and summary table) in
 #'   a list named by check ID; `"dataset"`, the dataset as it was checked
@@ -105,6 +214,9 @@ run_nmpk_checks <- function(data, mapping = NULL,
   }
   dataset <- prepare_dataset(data, mapping, dataset)
   specs <- order_checks(check_registry())
+  # Summaries describe the dataset; they run last and may read the results.
+  is_summary <- vapply(specs, function(s) s$kind == "summary", logical(1))
+  specs <- c(specs[!is_summary], specs[is_summary])
 
   results <- list()
   for (spec in specs) {
@@ -210,30 +322,48 @@ run_one_check <- function(spec, dataset, results, thresholds) {
       list(status = "error", message = conditionMessage(e), n_flagged = 0L)
     }
   )
-  finalize_result(spec, partial)
+  finalize_result(spec, partial, data)
 }
 
 #' Attach registry metadata to a partial result
 #'
+#' Besides the metadata, this derives what the consumers of a result would
+#' otherwise have to guess: the subjects it is about, and the columns the
+#' check added to its flagged records.
+#'
 #' @param spec A registry entry.
 #' @param partial A partial result from a check function or helper.
+#' @param data The prepared data the check ran on, when it ran.
 #' @return A `new_check_result()` object.
 #' @importFrom rlang %||%
 #' @noRd
-finalize_result <- function(spec, partial) {
+finalize_result <- function(spec, partial, data = NULL) {
+  records <- partial$flagged_records
+  ids <- c(
+    as.character(records[["ID"]]),
+    as.character(partial$subject_list[["ID"]]),
+    as.character(partial$summary_table[["ID"]])
+  )
+  status <- partial$status
+  if (spec$kind == "summary" && status == "pass") {
+    status <- "info"
+  }
   new_check_result(
     check_id = spec$id,
     title = spec$title,
     domain = spec$domain,
+    kind = spec$kind,
     severity = spec$severity,
-    status = partial$status,
+    status = status,
     message = partial$message,
     n_flagged = partial$n_flagged %||% 0L,
     unit = spec$unit,
     summary_table = partial$summary_table,
     flagged_records = partial$flagged_records,
     subject_list = partial$subject_list,
-    plot_data = partial$plot_data,
+    subjects = unique(ids[!is.na(ids)]),
+    detail_columns = as.character(setdiff(names(records), names(data))),
+    profile = spec$profile,
     rule = spec$rule,
     guidance = spec$guidance
   )
@@ -248,7 +378,7 @@ results_to_tibble <- function(results) {
   if (length(results) == 0) {
     return(tibble::tibble(
       check_id = character(), title = character(), domain = character(),
-      severity = character(),
+      kind = character(), severity = character(),
       status = character(), n_flagged = integer(), unit = character(),
       message = character()
     ))
@@ -258,6 +388,7 @@ results_to_tibble <- function(results) {
       check_id = r$check_id,
       title = r$title,
       domain = r$domain,
+      kind = r$kind,
       severity = r$severity,
       status = r$status,
       n_flagged = r$n_flagged,

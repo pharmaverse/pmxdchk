@@ -9,8 +9,9 @@ catalogue <- check_catalogue()
 ```
 
 Every check that `pmxdchk` `r as.character(utils::packageVersion("pmxdchk"))`
-runs (`r nrow(catalogue)` checks), with the rule it applies and what to do when
-it flags. This page is built from `check_catalogue()`, so it states the rules
+runs (`r sum(catalogue$kind == "check")` checks and
+`r sum(catalogue$kind == "summary")` summaries, which describe the dataset and
+never flag), with the rule it applies and what to do when it flags. This page is built from `check_catalogue()`, so it states the rules
 the package actually applies.
 
 Every check runs on every dataset and is skipped when the variables it needs
@@ -56,7 +57,7 @@ for (domain in intersect(names(domains), catalogue$domain)) {
         "<strong>", esc(checks$title), "</strong><br><code>",
         checks$check_id, "</code>"
       ),
-      Severity = checks$severity,
+      Severity = ifelse(checks$kind == "summary", "summary", checks$severity),
       Needs = checks$needs,
       `What is checked` = esc(checks$rule),
       `What to do` = esc(checks$guidance),

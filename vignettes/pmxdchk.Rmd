@@ -58,7 +58,9 @@ table(findings$status)
 ```
 
 A check either passes, flags something, or is skipped because it does not
-apply to this dataset or a check it depends on could not run. The flagged checks
+apply to this dataset or a check it depends on could not run. The status
+`info` marks a summary: it describes the dataset, for example the number of
+records, and never flags. The flagged checks
 are the ones to review. `n_flagged` is a count of what `unit` names.
 
 ```{r}
@@ -117,8 +119,8 @@ attr(findings, "study_type")
 
 ## Thresholds
 
-A few checks compare against a cutoff. The defaults are conservative, so that
-only clear deviations are flagged.
+Every cutoff a check compares against is a threshold. The defaults are
+conservative, so that only clear deviations are flagged.
 
 ```{r}
 str(default_thresholds())
@@ -151,12 +153,12 @@ write_check_report(findings, "check_report.html")
 
 ## The check catalogue
 
-`check_catalogue()` lists every check with its rule and guidance, whether or
-not it flagged.
+`check_catalogue()` lists every check and summary with its rule and guidance,
+whether or not it flagged.
 
 ```{r}
 catalogue <- check_catalogue()
-nrow(catalogue)
+table(catalogue$kind)
 table(catalogue$domain)
 ```
 

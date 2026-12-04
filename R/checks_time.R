@@ -183,3 +183,93 @@ check_time_actual_nominal <- function(data, thresholds) {
     flagged_records = records
   )
 }
+
+#' Register the time checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_time_checks <- function() {
+  register_check(
+    id = "CORE-TIME-001",
+    fn = check_time_nondecreasing,
+    title = "TIME Non-Decreasing Within Subject",
+    domain = "time",
+    severity = "Critical",
+    min_vars = c("ID", "TIME"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
+    rule = paste0(
+      "Reads records in dataset row order, without sorting, within each ",
+      "subject (and OCC when present). Flags a record whose TIME is lower ",
+      "than the previous record, unless it is a reset record (EVID 3 or ",
+      "4)."
+    ),
+    guidance = paste0(
+      "Sort the dataset by ID and TIME. NONMEM stops when time decreases ",
+      "within an individual."
+    )
+  )
+
+  register_check(
+    id = "CORE-TIME-002",
+    fn = check_time_same_time_events,
+    title = "Same-Time Event Pattern Review",
+    domain = "time",
+    severity = "Medium",
+    min_vars = c("ID", "TIME", "EVID"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
+    rule = paste0(
+      "Flags two or more dose records (EVID 1 or 4) with the same ID, ",
+      "TIME, and CMT."
+    ),
+    guidance = paste0(
+      "Check for duplicated dosing or a merge error. Split doses into ",
+      "different compartments at the same time are not flagged."
+    )
+  )
+
+  register_check(
+    id = "CORE-TIME-003",
+    fn = check_time_negative,
+    title = "Negative TIME Review",
+    domain = "time",
+    severity = "Medium",
+    min_vars = "TIME",
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
+    rule = paste0(
+      "Negative TIME is kept as it is and summarized. Flags negative TIME ",
+      "on a dose record and, when VISIT is mapped, on a record whose visit ",
+      "differs from the visit of the subject's first dose. Other negative ",
+      "times are predose samples and are not flagged."
+    ),
+    guidance = paste0(
+      "Correct negative dose times. For samples outside the first-dose ",
+      "visit, check the reference dose used to derive TIME."
+    )
+  )
+
+  register_check(
+    id = "CORE-TIME-004",
+    fn = check_time_actual_nominal,
+    title = "Actual vs Nominal Time Descriptive Difference",
+    domain = "time",
+    severity = "Medium",
+    min_vars = "TIME",
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
+    rule = paste0(
+      "Among observations with the same nominal time (and analyte or ",
+      "compartment), flags records whose actual-minus-nominal difference ",
+      "is more than the outlier cutoff (robust |z|) away from the median ",
+      "difference for that time point."
+    ),
+    guidance = paste0(
+      "Check the sample date and time in the source. A large deviation ",
+      "can indicate a wrong date or a sample assigned to the wrong ",
+      "nominal time."
+    )
+  )
+
+  invisible(NULL)
+}

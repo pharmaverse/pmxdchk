@@ -112,7 +112,8 @@ check_int_categorical <- function(data, thresholds) {
 #'
 #' When two or more studies are pooled, tabulates the per-study median of each
 #' continuous covariate and of AMT, and flags covariates whose highest and
-#' lowest study medians differ more than 2-fold, a possible unit or
+#' lowest study medians differ more than `thresholds$study_median_fold`, a
+#' possible unit or
 #' harmonization issue.
 #'
 #' @param data A mapped NMPK dataset.
@@ -133,6 +134,7 @@ check_int_numeric <- function(data, thresholds) {
     return(result_skip("No numeric variables to compare across studies."))
   }
 
+  fold <- thresholds$study_median_fold
   tab <- dplyr::bind_rows(lapply(nums, function(cv) {
     x <- suppressWarnings(as.numeric(data[[cv]]))
     x[x <= 0] <- NA
@@ -140,23 +142,97 @@ check_int_numeric <- function(data, thresholds) {
     med <- med[!is.na(med)]
     tibble::tibble(
       variable = cv, STUDYID = names(med), median = signif(as.numeric(med), 4),
-      flagged = cv %in% covs && length(med) > 1 && max(med) / min(med) > 2
+      flagged = cv %in% covs && length(med) > 1 && max(med) / min(med) > fold
     )
   }))
 
   bad <- unique(tab$variable[tab$flagged])
   if (length(bad) == 0) {
     return(result_pass(
-      "Covariate medians are within 2-fold across studies.",
+      paste0("Covariate medians are within ", fold, "-fold across studies."),
       summary_table = tab
     ))
   }
   result_flag(
     message = paste0(
-      length(bad), " covariate(s) whose median differs more than 2-fold ",
-      "between studies: ", paste(bad, collapse = ", "), "."
+      length(bad), " covariate(s) whose median differs more than ", fold,
+      "-fold between studies: ", paste(bad, collapse = ", "), "."
     ),
     n_flagged = length(bad),
     summary_table = tab
   )
+}
+
+#' Register the integrated checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_integrated_checks <- function() {
+  register_check(
+    id = "CORE-INT-001",
+    fn = check_int_id_uniqueness,
+    title = "Subject ID Uniqueness Across Studies",
+    domain = "integrated",
+    severity = "Critical",
+    profile = FALSE,
+    unit = "ID",
+    min_vars = "ID",
+    requires = "CORE-STRUCT-003",
+    rule = paste0(
+      "The numeric ID used by NONMEM must identify one subject: flags an ",
+      "ID that maps to more than one USUBJID or appears in more than one ",
+      "study, and a USUBJID that maps to more than one ID."
+    ),
+    guidance = paste0(
+      "Re-derive ID so that it is unique across the pooled dataset. ",
+      "NONMEM would otherwise merge different subjects into one ",
+      "individual."
+    )
+  )
+
+  register_check(
+    id = "CORE-INT-002",
+    fn = check_int_categorical,
+    title = "Cross-Study Categorical Coding Consistency",
+    domain = "integrated",
+    severity = "High",
+    profile = FALSE,
+    unit = "variable",
+    min_vars = "STUDYID",
+    requires = "CORE-STRUCT-003",
+    rule = paste0(
+      "Flags SEX, RACE, ETHNIC, or ROUTE when two studies share no value ",
+      "at all, for example M/F in one study and Male/Female in another. ",
+      "Code-to-label mapping is covered by CORE-COV-002."
+    ),
+    guidance = "Harmonize the coding across studies before pooling."
+  )
+
+  register_check(
+    id = "CORE-INT-003",
+    fn = check_int_numeric,
+    title = "Cross-Study Numeric Distribution Review",
+    domain = "integrated",
+    severity = "High",
+    profile = FALSE,
+    unit = "variable",
+    min_vars = "STUDYID",
+    requires = "CORE-STRUCT-003",
+    rule = paste0(
+      "Compares the per-study median of each continuous covariate and ",
+      "flags a covariate whose highest and lowest study medians differ ",
+      "more than the cross-study ratio set in Settings (default 2-fold). ",
+      "Dose amounts are listed but not flagged."
+    ),
+    guidance = paste0(
+      "Check for unit differences between studies (kg versus lb, cm ",
+      "versus inch). Different populations, such as pediatric and adult, ",
+      "can explain a real difference."
+    )
+  )
+
+  invisible(NULL)
 }

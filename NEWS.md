@@ -54,6 +54,13 @@
   and `TIME`, `NTIME`, `EVID`, `MDV`, `DV`, `AMT`, `RATE`, `DUR`, `II`,
   `ADDL`, and `SS` are converted to numbers. CORE-STRUCT-002 also reports
   values of `NTIME`, `DUR`, and `SS` that are not numbers.
+* The four entries that describe the dataset and never flag (study type,
+  record counts, imputation flags, flagged subjects) are summaries: their
+  status is `info`, not `pass`, they run after the checks, and
+  `check_catalogue()` marks them in a `kind` column. That leaves 38 checks.
+* Five cutoffs that were fixed in the code are thresholds:
+  `outlier_min_n` (5), `cov_change_frac` (0.5), `rate_dur_tolerance`
+  (0.05), `study_median_fold` (2), and `analyte_magnitude_fold` (1000).
 * `guess_mapping()` is exported: it proposes the mapping from CDISC ADPPK and
   other common column names to the NONMEM names, as the app does.
 * Findings have a `unit` column that states what `n_flagged` counts (records,
@@ -95,6 +102,9 @@
   that ran.
 * The step that confirmed the study type is gone: load, map, run. The
   inferred study type is shown on the Overview tab.
+* The five new thresholds are under "More thresholds" in the settings.
+* Summaries are listed apart from passed checks, and the status line counts
+  checks only.
 * Checks do not run while a threshold is empty or negative.
 * Running the checks again keeps the decision on every finding that did not
   change and the comment on every finding still to review; it cleared all of

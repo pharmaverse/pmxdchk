@@ -214,19 +214,15 @@ cov_plausibility_rules <- function() {
   )
 }
 
-#' Subjects implicated by a check result
+#' The NONMEM variables shown when records are listed for review
 #'
-#' Collects subject IDs from the flagged records, the subject list, and the
-#' summary table of a result.
+#' One order for the app, the report, and the profile browser.
 #'
-#' @param result A `pmxdchk_check_result` object.
-#' @return A character vector of unique subject IDs.
+#' @return A character vector of canonical variable names.
 #' @noRd
-result_subject_ids <- function(result) {
-  ids <- c(
-    as.character(result$flagged_records[["ID"]]),
-    as.character(result$subject_list[["ID"]]),
-    as.character(result$summary_table[["ID"]])
+review_columns <- function() {
+  c(
+    "TIME", "NTIME", "EVID", "MDV", "DV", "AMT", "CMT", "DVID", "OCC",
+    "RATE", "DUR", "SS", "ADDL", "II"
   )
-  unique(ids[!is.na(ids)])
 }

@@ -96,7 +96,7 @@ check_mr_imputation <- function(data, thresholds) {
 check_mr_plot_ready <- function(data, thresholds, results = list()) {
   flagged <- Filter(function(r) r$status == "flag", results)
   hits <- dplyr::bind_rows(lapply(flagged, function(r) {
-    ids <- result_subject_ids(r)
+    ids <- r$subjects
     tibble::tibble(ID = ids, check_id = rep(r$check_id, length(ids)))
   }))
   if (nrow(hits) == 0) {
@@ -116,4 +116,71 @@ check_mr_plot_ready <- function(data, thresholds, results = list()) {
     ),
     subject_list = subjects
   )
+}
+
+#' Register the readiness checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_readiness_checks <- function() {
+  register_check(
+    id = "CORE-MR-001",
+    fn = check_mr_exclusion_flags,
+    title = "Exclusion Flag Internal Consistency",
+    domain = "readiness",
+    severity = "High",
+    profile = FALSE,
+    min_vars = character(),
+    rule = paste0(
+      "When an exclusion flag exists (EXCL, EXCLFL, or a name containing ",
+      "EXCLFL), flags excluded records without a reason and non-excluded ",
+      "records that carry a reason. The reason is read from a variable ",
+      "named REASON or EXREAS, or an EXCL name containing RSN or REAS."
+    ),
+    guidance = paste0(
+      "Complete or clear the exclusion reason so that every exclusion is ",
+      "traceable."
+    )
+  )
+
+  register_check(
+    id = "CORE-MR-002",
+    fn = check_mr_imputation,
+    title = "Imputation Traceability Signals",
+    domain = "readiness",
+    severity = "Medium",
+    profile = FALSE,
+    kind = "summary",
+    min_vars = character(),
+    rule = paste0(
+      "Lists variables named like imputation flags (IMPUT, IMPFL, IMP) ",
+      "with the number of records marked. Never flags."
+    ),
+    guidance = paste0(
+      "Confirm that every imputed value is documented in the analysis ",
+      "plan."
+    )
+  )
+
+  register_check(
+    id = "CORE-MR-003",
+    fn = check_mr_plot_ready,
+    title = "Plot-Ready Flagged Subject Review",
+    domain = "readiness",
+    severity = "Medium",
+    profile = FALSE,
+    kind = "summary",
+    min_vars = c("ID", "EVID", "MDV", "DV"),
+    requires = "CORE-OBS-001",
+    rule = paste0(
+      "Lists every subject flagged by at least one other check, with the ",
+      "checks that flagged them. Never flags."
+    ),
+    guidance = "Review these subjects in the Profiles tab."
+  )
+
+  invisible(NULL)
 }

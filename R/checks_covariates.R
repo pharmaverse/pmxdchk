@@ -68,7 +68,7 @@ check_cov_outliers <- function(data, thresholds) {
   flagged <- list()
   for (cv in covs) {
     x <- suppressWarnings(as.numeric(first[[cv]]))
-    if (sum(!is.na(x)) < 5) next
+    if (sum(!is.na(x)) < thresholds$outlier_min_n) next
     out <- which(covariate_outliers(x, cv, thresholds$outlier_iqr_k))
     if (length(out) > 0) {
       flagged[[cv]] <- tibble::tibble(
@@ -266,9 +266,13 @@ check_cov_time_varying <- function(data, thresholds) {
     xo <- x[ord]
     previous <- c(NA, xo[-length(xo)])
     jump <- rep(FALSE, nrow(data))
-    jump[ord] <- same_id & abs(xo - previous) > 0.5 * abs(previous)
+    jump[ord] <- same_id &
+      abs(xo - previous) > thresholds$cov_change_frac * abs(previous)
     reason <- rep(NA_character_, nrow(data))
-    reason[which(jump)] <- "change above 50% from previous record"
+    reason[which(jump)] <- paste0(
+      "change above ", 100 * thresholds$cov_change_frac,
+      "% from previous record"
+    )
     reason[
       covariate_outliers(x, cv, thresholds$outlier_iqr_k)
     ] <- "outside overall boxplot fences"
@@ -297,4 +301,145 @@ check_cov_time_varying <- function(data, thresholds) {
     summary_table = tab,
     subject_list = tibble::tibble(ID = unique(tab$ID))
   )
+}
+
+#' Register the covariates checks
+#'
+#' The identifier, severity, rule, and guidance of each check in this file,
+#' the variables it needs, and the checks that must have run before it.
+#'
+#' @return Invisibly `NULL`.
+#' @noRd
+register_covariates_checks <- function() {
+  register_check(
+    id = "CORE-COV-004",
+    fn = check_cov_outliers,
+    title = "Continuous Covariate Outlier Detection",
+    domain = "covariates",
+    severity = "Medium",
+    profile = FALSE,
+    unit = "value",
+    min_vars = "ID",
+    rule = paste0(
+      "Using one value per subject, flags continuous covariates outside ",
+      "the boxplot fences Q1 - k x IQR and Q3 + k x IQR, where k is the ",
+      "boxplot fence set in Settings (default 3, Tukey's far-out limit). ",
+      "Laboratory covariates (creatinine, CrCL, eGFR, albumin, ALT, AST, ",
+      "bilirubin) are right-skewed and are assessed on the log scale; a ",
+      "value of zero or below is flagged."
+    ),
+    guidance = paste0(
+      "Verify flagged values against the source. Extreme but real values ",
+      "can stay; unit errors such as lb versus kg must be corrected."
+    )
+  )
+
+  register_check(
+    id = "CORE-COV-001",
+    fn = check_cov_fixed_consistency,
+    title = "Fixed Covariate Consistency Within Subject",
+    domain = "covariates",
+    severity = "High",
+    profile = FALSE,
+    unit = "subject-covariate",
+    min_vars = "ID",
+    rule = paste0(
+      "SEX, RACE, ETHNIC, COUNTRY and baseline covariates must have one ",
+      "value per subject. A continuous covariate counts as baseline when ",
+      "its name ends in BL or when it changes in fewer than half of the ",
+      "subjects."
+    ),
+    guidance = paste0(
+      "Correct the inconsistent records. If the covariate is meant to be ",
+      "time-varying, the flagged subjects are the exception worth ",
+      "checking."
+    )
+  )
+
+  register_check(
+    id = "CORE-COV-005",
+    fn = check_cov_implausible,
+    title = "Implausible Common Covariate Values",
+    domain = "covariates",
+    severity = "High",
+    profile = FALSE,
+    unit = "value",
+    min_vars = "ID",
+    rule = paste0(
+      "Fixed physiological limits, not data-driven: age 0-120 years, ",
+      "weight 0.2-500 kg, BMI 5-100 kg/m2, height 20-250 cm, CrCL 0-500 ",
+      "mL/min, eGFR 0-300 mL/min/1.73m2. Values outside are flagged."
+    ),
+    guidance = paste0(
+      "These values are impossible in any population. Check for unit ",
+      "errors and missing-value codes such as -99."
+    )
+  )
+
+  register_check(
+    id = "CORE-COV-002",
+    fn = check_cov_char_numeric,
+    title = "Character-Numeric Mapping Consistency",
+    domain = "covariates",
+    severity = "High",
+    profile = FALSE,
+    unit = "variable pair",
+    min_vars = character(),
+    requires = "CORE-STRUCT-003",
+    rule = paste0(
+      "For each label / code pair named X and XN (for example SEX and ",
+      "SEXN), every label must map to one code and every code to one ",
+      "label."
+    ),
+    guidance = paste0(
+      "Fix the decode in the dataset programming so that the numeric ",
+      "covariate used in the model matches its label."
+    )
+  )
+
+  register_check(
+    id = "CORE-COV-003",
+    fn = check_cov_truncation,
+    title = "Possible Character Truncation",
+    domain = "covariates",
+    severity = "Medium",
+    profile = FALSE,
+    unit = "variable",
+    min_vars = character(),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
+    rule = paste0(
+      "Flags character variables at least 20 characters long where 20% or ",
+      "more of the values have exactly the maximum length, which suggests ",
+      "truncation at a transport limit."
+    ),
+    guidance = paste0(
+      "Compare with the source values and increase the variable length if ",
+      "they were cut."
+    )
+  )
+
+  register_check(
+    id = "CORE-COV-006",
+    fn = check_cov_time_varying,
+    title = "Time-Varying Covariate Change Review",
+    domain = "covariates",
+    severity = "Medium",
+    profile = FALSE,
+    unit = "value",
+    min_vars = c("ID", "TIME"),
+    requires = c("CORE-TIME-001", "CORE-COV-004"),
+    rule = paste0(
+      "For covariates that change within most subjects, flags records ",
+      "outside the overall boxplot fences (k from Settings, on the log ",
+      "scale for laboratory covariates) and changes of more than the ",
+      "covariate change cutoff (default 50%) between consecutive records ",
+      "of a subject."
+    ),
+    guidance = paste0(
+      "Check flagged values against the source vital signs or laboratory ",
+      "data."
+    )
+  )
+
+  invisible(NULL)
 }

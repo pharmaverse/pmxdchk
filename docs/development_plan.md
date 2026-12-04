@@ -29,6 +29,17 @@ these points:
   not a PDF rendered with rmarkdown; see §3.4 and Phase 5.
 - **`CORE-STRUCT-008`** (subject records contiguous) was added in the package
   and is not in the checklist spreadsheet.
+- **The package is the source of truth for the rules.** Each check is
+  registered in the file that implements it (`R/checks_<domain>.R`), with its
+  rule, guidance, needed variables, and prerequisites; the check reference on
+  the website is built from that. The checklist spreadsheet is the original
+  design input and is no longer kept in step.
+- **Summaries are not checks.** The study type, the record counts, the
+  imputation flags, and the list of flagged subjects describe the dataset and
+  never flag; they have the status `info` and are counted apart.
+- **The dataset is prepared once** (`prepare_dataset()`) and travels with the
+  findings, and a check result states its subjects, the columns the check
+  added, and whether a profile helps (§5).
 
 ## 1. Scope decisions
 

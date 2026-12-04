@@ -38,7 +38,7 @@ test_that("CORE-MR-003 lists subjects flagged by other checks", {
   data$AMT[data$ID == 2 & data$EVID == 1] <- 0 # DOSE-001 on subject 2
   findings <- run_nmpk_checks(data)
   res <- attr(findings, "results")[["CORE-MR-003"]]
-  expect_equal(res$status, "pass")
+  expect_equal(res$status, "info")
   expect_equal(res$subject_list$ID, "2")
   expect_match(res$subject_list$checks, "CORE-DOSE-001")
 })

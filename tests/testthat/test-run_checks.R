@@ -4,8 +4,8 @@ test_that("run_nmpk_checks returns a tidy findings tibble", {
   expect_setequal(
     names(findings),
     c(
-      "check_id", "title", "domain", "severity", "status", "n_flagged",
-      "unit", "message"
+      "check_id", "title", "domain", "kind", "severity", "status",
+      "n_flagged", "unit", "message"
     )
   )
   expect_true(
@@ -160,4 +160,89 @@ test_that("no check errors on degenerate datasets", {
     )
     expect_false(any(findings$status == "error"), info = name)
   }
+})
+
+test_that("a result states its subjects, added columns, and profile use", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$ID == 1 & data$EVID == 1] <- 0 # CORE-DOSE-001
+  data$DV[data$ID == 2 & data$EVID == 1] <- 5 # CORE-OBS-001
+  data$AGE[data$ID == 3] <- 900 # CORE-COV-005
+  results <- attr(run_nmpk_checks(data), "results")
+
+  dose <- results[["CORE-DOSE-001"]]
+  expect_equal(dose$subjects, "1")
+  expect_equal(dose$detail_columns, character())
+  expect_true(dose$profile)
+
+  expect_equal(results[["CORE-OBS-001"]]$detail_columns, "issue")
+
+  age <- results[["CORE-COV-005"]]
+  expect_equal(age$subjects, "3")
+  expect_false(age$profile)
+  expect_false(finding_has_profile(age))
+
+  expect_equal(results[["CORE-DOSE-005"]]$subjects, character())
+})
+
+test_that("summaries run last and are not passed checks", {
+  findings <- run_nmpk_checks(make_multidose_nmpk())
+  catalogue <- check_catalogue()
+  summaries <- catalogue$check_id[catalogue$kind == "summary"]
+  expect_setequal(
+    summaries,
+    c("CORE-STUDYTYPE-001", "CORE-STRUCT-004", "CORE-MR-002", "CORE-MR-003")
+  )
+  is_summary <- findings$check_id %in% summaries
+  expect_true(all(findings$status[is_summary] %in% c("info", "skip")))
+  expect_false(any(findings$status[!is_summary] == "info"))
+  expect_equal(which(is_summary), utils::tail(seq_len(nrow(findings)), 4))
+})
+
+test_that("a check counting records flags as many as it lists", {
+  findings <- run_nmpk_checks(
+    adppk_corrupted,
+    mapping = guess_mapping(names(adppk_corrupted))
+  )
+  for (result in attr(findings, "results")) {
+    if (result$status == "flag" && result$unit == "record") {
+      expect_equal(
+        result$n_flagged, nrow(result$flagged_records),
+        info = result$check_id
+      )
+    }
+  }
+})
+
+test_that("every cutoff of a check is a threshold with a default", {
+  defaults <- default_thresholds()
+  expect_named(
+    defaults,
+    c(
+      "outlier_nmad", "outlier_iqr_k", "min_quantifiable_n",
+      "predose_cmax_frac", "outlier_min_n", "cov_change_frac",
+      "rate_dur_tolerance", "study_median_fold", "analyte_magnitude_fold"
+    )
+  )
+  with <- function(...) utils::modifyList(defaults, list(...))
+
+  analytes <- make_multianalyte_nmpk() # the second analyte is half the first
+  expect_equal(check_cmp_magnitude(analytes, defaults)$status, "pass")
+  expect_equal(
+    check_cmp_magnitude(analytes, with(analyte_magnitude_fold = 1.5))$status,
+    "flag"
+  )
+
+  studies <- make_integrated_nmpk()
+  expect_equal(check_int_numeric(studies, defaults)$status, "pass")
+  expect_equal(
+    check_int_numeric(studies, with(study_median_fold = 1.01))$status, "flag"
+  )
+
+  infusion <- make_iv_nmpk()
+  infusion$DUR[infusion$EVID == 1] <- 10.3 # AMT / RATE is 10
+  expect_equal(check_dose_rate_dur(infusion, defaults)$status, "pass")
+  expect_equal(
+    check_dose_rate_dur(infusion, with(rate_dur_tolerance = 0.01))$status,
+    "flag"
+  )
 })
