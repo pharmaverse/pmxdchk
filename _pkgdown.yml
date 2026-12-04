@@ -23,6 +23,9 @@ reference:
       - infer_study_type
       - default_thresholds
       - check_catalogue
+  - title: Report
+    contents:
+      - write_check_report
   - title: Review in the app
     contents:
       - run_app

@@ -133,6 +133,17 @@ stricter$n_flagged[stricter$check_id == "CORE-OBS-005"]
 findings$n_flagged[findings$check_id == "CORE-OBS-005"]
 ```
 
+## Write a report
+
+`write_check_report()` writes the findings to a single HTML file: how the
+checks were run, the checks to review, and the rule, guidance, and affected
+records and subjects of each one. It needs nothing but a web browser to
+read, and prints to PDF from there.
+
+```{r, eval = FALSE}
+write_check_report(findings, "check_report.html", dataset = "adppk_corrupted")
+```
+
 ## The check catalogue
 
 `check_catalogue()` lists every check with its rule and guidance, whether or
@@ -152,6 +163,7 @@ run_app()
 
 The app runs the same checks. It adds the upload and the variable mapping, an
 overview of the dataset, the profile of each affected subject next to every
-finding, a decision and a comment per finding, and CSV exports of the
-findings, the flagged records, and the settings of the run. It runs locally:
+finding, a decision and a comment per finding, the report with those
+decisions, and CSV exports of the findings, the flagged records, and the
+settings of the run. It runs locally:
 the data stay on your machine.

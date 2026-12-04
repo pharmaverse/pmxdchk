@@ -18,6 +18,7 @@ Imports:
     DT,
     ggplot2,
     golem,
+    htmltools,
     purrr,
     readr,
     rlang,

@@ -131,11 +131,13 @@ app_server <- function(input, output, session) {
     run <- req(last_run())
     c(run, list(dataset = upload()$name, mapping = upload()$mapping))
   })
-  to_profiles <- mod_findings_server(
+  review <- mod_findings_server(
     "findings", data_r, results,
     raw_r = reactive(upload()$raw), run_r = run_info
   )
+  to_profiles <- review$to_profiles
   mod_profile_server("profile", data_r, results, to_profiles)
+  mod_report_server("report", results, review$triage, run_info)
 
   observeEvent(to_profiles(), {
     bslib::nav_select("main_nav", "Profiles", session = session)

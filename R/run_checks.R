@@ -80,10 +80,12 @@ resolve_thresholds <- function(thresholds) {
 #'
 #' @return A tibble with one row per check: `check_id`, `title`, `domain`,
 #'   `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
-#'   example `"record"` or `"subject"`), `message`. The study types used are
-#'   attached as the `"study_type"` attribute, and the full result of each
-#'   check (its flagged records, subject list, and summary table) as the
-#'   `"results"` attribute, a list named by check ID.
+#'   example `"record"` or `"subject"`), `message`. How the checks were run is
+#'   attached as the attributes `"study_type"`, `"thresholds"`, `"mapping"`,
+#'   and `"run_time"`, and the full result of each check (its flagged records,
+#'   subject list, and summary table) as the `"results"` attribute, a list
+#'   named by check ID. [write_check_report()] turns the findings into a
+#'   report.
 #' @export
 #' @examples
 #' df <- data.frame(
@@ -111,6 +113,9 @@ run_nmpk_checks <- function(data, mapping = NULL,
 
   findings <- results_to_tibble(results)
   attr(findings, "study_type") <- study_type
+  attr(findings, "thresholds") <- thresholds
+  attr(findings, "mapping") <- mapping
+  attr(findings, "run_time") <- Sys.time()
   attr(findings, "results") <- results
   findings
 }

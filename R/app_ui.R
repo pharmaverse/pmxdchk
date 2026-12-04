@@ -53,6 +53,7 @@ app_ui <- function(request) {
         mod_findings_ui("findings")
       ),
       bslib::nav_panel("Profiles", mod_profile_ui("profile")),
+      bslib::nav_panel("Report", mod_report_ui("report")),
       bslib::nav_panel(
         "Check library",
         bslib::card(
@@ -94,6 +95,10 @@ app_ui <- function(request) {
             tags$li(
               "Profiles: browse any subject's profile and records, with ",
               "flagged records marked."
+            ),
+            tags$li(
+              "Report: one HTML file with the run information, the findings ",
+              "and your decisions, and the detail of each finding."
             ),
             tags$li("Check library: the full list of checks and their rules.")
           )
