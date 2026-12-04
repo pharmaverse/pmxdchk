@@ -1,0 +1,157 @@
+---
+title: "Get started with pmxdchk"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with pmxdchk}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`pmxdchk` checks a NONMEM-style or ADPPK pharmacometric dataset before
+modeling. It runs a catalogue of data checks, tells you which ones need your
+attention, and shows the records and subjects behind each one. You can work
+from a script, as shown here, or in the Shiny app, which adds the
+concentration-time profile of every affected subject and a place to record
+your decision on each finding.
+
+```{r setup}
+library(pmxdchk)
+```
+
+## Example data
+
+Two datasets come with the package. `adppk_example` is the ADPPK dataset of
+`pharmaverseadam`; `adppk_corrupted` is the same dataset with known problems
+injected, so that the checks have something to find.
+
+```{r}
+dim(adppk_corrupted)
+```
+
+## Map the variables
+
+The checks work on the NONMEM variable names: `ID`, `TIME`, `EVID`, `MDV`,
+`DV`, `AMT`, and so on. A dataset that uses other names, such as the CDISC
+ADPPK names in the example, needs a mapping from the NONMEM name to the column
+that holds it. `guess_mapping()` proposes one from the column names.
+
+```{r}
+mapping <- guess_mapping(names(adppk_corrupted))
+mapping
+```
+
+Review the guess before using it. It is a named character vector, so a wrong
+entry is corrected by assignment, for example `mapping["TIME"] <- "APRLT"`.
+A dataset that already uses the NONMEM names needs no mapping.
+
+## Run the checks
+
+`run_nmpk_checks()` returns one row per check.
+
+```{r}
+findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
+table(findings$status)
+```
+
+A check either passes, flags something, or is skipped because the variables it
+needs are absent or a check it depends on could not run. The flagged checks
+are the ones to review. `n_flagged` is a count of what `unit` names.
+
+```{r}
+to_review <- findings[findings$status == "flag", ]
+knitr::kable(
+  to_review[, c("check_id", "severity", "n_flagged", "unit", "message")],
+  row.names = FALSE
+)
+```
+
+A flag is a prompt for review, not proof of an error. An outlying
+concentration, for example, may be a real value.
+
+## Look at a finding
+
+The full result of every check is attached to the findings as a list named by
+check ID. Each result states the rule that was applied and what to do about
+it.
+
+```{r}
+results <- attr(findings, "results")
+no_dose <- results[["CORE-DOSE-003"]]
+no_dose$rule
+no_dose$guidance
+```
+
+Depending on the check, the detail is in `flagged_records` (rows of the
+dataset), `subject_list` (subjects), or `summary_table`.
+
+```{r}
+no_dose$subject_list
+
+decreasing <- results[["CORE-TIME-001"]]$flagged_records
+decreasing[, c("ID", "TIME", "EVID", "DV")]
+```
+
+Flagged records use the NONMEM names of the mapping, and their `.rowid`
+column is the row number in the dataset that was checked.
+
+## Study type
+
+Some checks apply only to a kind of study: `ADDL` and `II` are checked in a
+multiple-dose study, `RATE` in an intravenous one. The study type is inferred
+from the data, and the types that were used are returned with the findings.
+
+```{r}
+attr(findings, "study_type")
+```
+
+Pass `study_type` to decide yourself, for example
+`study_type = c("All", "Single Dose")`. The possible values are `"All"`,
+`"Single Dose"`, `"Multiple Dose"`, `"IV"`, `"Multi-analyte"`, and
+`"Integrated"`.
+
+## Thresholds
+
+A few checks compare against a cutoff. The defaults are conservative, so that
+only clear deviations are flagged.
+
+```{r}
+str(default_thresholds())
+```
+
+Override the ones you want to change; the others keep their default.
+
+```{r}
+stricter <- run_nmpk_checks(
+  adppk_corrupted,
+  mapping = mapping, thresholds = list(outlier_nmad = 3)
+)
+stricter$n_flagged[stricter$check_id == "CORE-OBS-005"]
+findings$n_flagged[findings$check_id == "CORE-OBS-005"]
+```
+
+## The check catalogue
+
+`check_catalogue()` lists every check with its rule and guidance, whether or
+not it flagged.
+
+```{r}
+catalogue <- check_catalogue()
+nrow(catalogue)
+table(catalogue$domain)
+```
+
+## Review in the app
+
+```{r, eval = FALSE}
+run_app()
+```
+
+The app runs the same checks. It adds the upload and the variable mapping, an
+overview of the dataset, the profile of each affected subject next to every
+finding, a decision and a comment per finding, and CSV exports of the
+findings, the flagged records, and the settings of the run. It runs locally:
+the data stay on your machine.

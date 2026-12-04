@@ -7,7 +7,7 @@ Description: Data quality checks for NONMEM-style and ADPPK pharmacometric
     datasets, with a Shiny application to review the findings alongside
     individual and population concentration-time profiles.
 License: Apache License (>= 2)
-URL: https://github.com/pharmaverse/pmxdchk
+URL: https://pharmaverse.github.io/pmxdchk/, https://github.com/pharmaverse/pmxdchk
 BugReports: https://github.com/pharmaverse/pmxdchk/issues
 Depends:
     R (>= 4.1.0)
@@ -30,6 +30,7 @@ Suggests:
     shinytest2,
     testthat (>= 3.0.0),
     knitr
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

@@ -15,7 +15,7 @@
 
 ## Try it in your browser
 
-**<https://pharmaverse.github.io/pmxdchk/>**
+**<https://pharmaverse.github.io/pmxdchk/demo/>**
 
 No installation needed. The demo runs entirely in your browser (WebAssembly): data you load are not uploaded to any server. The first load takes about a minute. Click *Example with issues*, *Confirm mapping*, then *Run checks*.
 
@@ -64,8 +64,11 @@ Two example datasets are included: `adppk_example` (from [`pharmaverseadam`](htt
 
 ## Documentation
 
-- [`docs/check_reference.html`](docs/check_reference.html) — what each check flags, generated from the package (`dev/make_check_reference.R`).
-- [`NEWS.md`](NEWS.md) — changes.
+The package website is at **<https://pharmaverse.github.io/pmxdchk/>**:
+
+- [Get started](https://pharmaverse.github.io/pmxdchk/articles/pmxdchk.html) — the checks from a script, step by step.
+- [Check reference](https://pharmaverse.github.io/pmxdchk/articles/check-reference.html) — what each check flags and what to do about it, built from the package.
+- [Function reference](https://pharmaverse.github.io/pmxdchk/reference/) and [changes](https://pharmaverse.github.io/pmxdchk/news/).
 
 ## Not yet available
 
@@ -82,7 +85,7 @@ devtools::test()
 
 The package is a [golem](https://thinkr-open.github.io/golem/) application. Each check domain has a `R/checks_<domain>.R` file of pure functions with matching tests in `tests/testthat/`; checks are registered, with their rule and guidance, in `R/check_registry.R`. The Shiny modules are in `R/mod_*.R`.
 
-`dev/make_shinylive.R` builds a browser-only copy of the app (WebAssembly, no server) for static hosting; the `shinylive` workflow publishes it to GitHub Pages.
+`dev/make_shinylive.R` builds a browser-only copy of the app (WebAssembly, no server) for static hosting. The `pkgdown` workflow builds the website and this demo and publishes both to GitHub Pages, the demo under `/demo/`.
 
 ## License
 
