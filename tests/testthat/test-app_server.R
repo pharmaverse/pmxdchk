@@ -150,3 +150,49 @@ test_that("a decision can be made for one subject of a finding", {
     }
   )
 })
+
+test_that("a mapping changed after it was confirmed is reported as pending", {
+  guess <- guess_mapping(names(pmxdchk::adppk_example))
+  shiny::testServer(mod_data_upload_server, {
+    session$setInputs(example_clean = 1)
+    for (variable in names(guess)) {
+      do.call(
+        session$setInputs,
+        stats::setNames(list(guess[[variable]]), paste0("map_", variable))
+      )
+    }
+    expect_false(pending())
+    session$setInputs(confirm = 1)
+    expect_false(pending())
+    session$setInputs(map_NTIME = "NPRLT")
+    expect_true(pending())
+    session$setInputs(confirm = 2)
+    expect_false(pending())
+    expect_equal(confirmed()$mapping[["NTIME"]], "NPRLT")
+  })
+})
+
+test_that("the findings open on the first one to review", {
+  data <- make_clean_nmpk()
+  data$AMT[1] <- 0
+  results <- shiny::reactiveVal(NULL)
+  shiny::testServer(
+    mod_findings_server,
+    args = list(results_r = results),
+    {
+      results(run_nmpk_checks(data))
+      session$flushReact()
+      expect_equal(selected(), "CORE-DOSE-001")
+
+      # A check that passed is listed under "All" only.
+      session$setInputs(show = "all")
+      selected("CORE-STRUCT-001")
+      session$setInputs(show = "review")
+      expect_null(selected())
+
+      results(run_nmpk_checks(make_clean_nmpk()))
+      session$flushReact()
+      expect_null(selected())
+    }
+  )
+})

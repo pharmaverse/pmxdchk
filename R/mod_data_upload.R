@@ -81,19 +81,36 @@ mod_data_preview_ui <- function(id) {
 #' losing that value.
 #'
 #' @param path Path to the file.
-#' @return A tibble, with the number of rows that did not have the expected
-#'   number of fields in the `"n_problems"` attribute.
+#' @return A tibble with two attributes: `"n_problems"`, the number of rows
+#'   that did not have the expected number of fields, and `"renamed"`, the
+#'   columns whose name was empty or repeated, under the name they were
+#'   given.
 #' @noRd
 read_nmpk_file <- function(path) {
-  raw <- suppressWarnings(readr::read_delim(
+  raw <- suppressMessages(suppressWarnings(readr::read_delim(
     path,
     delim = NULL, na = c("", "NA", "."), trim_ws = TRUE,
     col_types = readr::cols(.default = readr::col_character())
-  ))
+  )))
   n_problems <- length(unique(readr::problems(raw)$row))
   data <- suppressMessages(readr::type_convert(raw))
   attr(data, "n_problems") <- n_problems
+  attr(data, "renamed") <- grep(
+    "\\.\\.\\.[0-9]+$", names(data), value = TRUE
+  )
   data
+}
+
+#' A selection that follows a new guess and keeps the user's changes
+#'
+#' @param guess The new guess.
+#' @param shown The guess the selection was last filled from.
+#' @param now The selection as the user left it.
+#' @return `guess` without what the user removed from `shown`, followed by
+#'   what the user added to it.
+#' @noRd
+follow_guess <- function(guess, shown, now) {
+  union(setdiff(guess, setdiff(shown, now)), setdiff(now, shown))
 }
 
 #' Data upload module server
@@ -134,6 +151,15 @@ mod_data_upload_server <- function(id) {
               "header. Check the delimiter and the affected rows."
             ),
             attr(data, "n_problems")
+          ),
+          type = "warning", duration = NULL
+        )
+      }
+      if (length(attr(data, "renamed")) > 0) {
+        showNotification(
+          paste0(
+            "Column names that were empty or used more than once were ",
+            "renamed: ", paste(attr(data, "renamed"), collapse = ", "), "."
           ),
           type = "warning", duration = NULL
         )
@@ -215,7 +241,7 @@ mod_data_upload_server <- function(id) {
             scrollCollapse = TRUE,
             pageLength = 50,
             dom = "Brtip",
-            buttons = c("colvis", "csv")
+            buttons = list("colvis")
           ),
           rownames = FALSE
         )
@@ -260,6 +286,15 @@ mod_data_upload_server <- function(id) {
           ),
           "warning"
         )
+      } else if (pending()) {
+        ui_notice(
+          paste(
+            "The mapping or the covariates changed after they were",
+            "confirmed. The checks use the confirmed ones until you",
+            "update them below."
+          ),
+          "warning"
+        )
       } else if (!is.null(confirmed())) {
         ui_notice(
           "Mapping confirmed. Run the checks below.", "success"
@@ -279,7 +314,11 @@ mod_data_upload_server <- function(id) {
       btn <- actionButton(
         ns("confirm"),
         if (first) "Confirm mapping" else "Update mapping",
-        class = if (first) "btn-primary" else "btn-outline-primary"
+        class = if (first || pending()) {
+          "btn-primary"
+        } else {
+          "btn-outline-primary"
+        }
       )
       if (!mapping_ok()) {
         btn$attribs$disabled <- "disabled"
@@ -360,12 +399,22 @@ mod_data_upload_server <- function(id) {
       time_varying = "Time-varying (among the continuous)"
     )
 
+    cov_choices <- reactive({
+      standard <- c("AGE", "WT", "BMI", "SEX", "RACE")
+      setdiff(names(mapped()), setdiff(names(nmpk_var_dictionary()), standard))
+    })
+
+    # The guess the covariate inputs were last filled from; NULL until those
+    # of a newly loaded dataset are drawn.
+    cov_shown <- reactiveVal(NULL)
+    observeEvent(raw(), cov_shown(NULL), priority = 10)
+
+    # Drawn once per dataset: drawing them again would discard what the user
+    # chose.
     output$cov_panel <- renderUI({
       req(raw())
-      guess <- cov_guess()
-      standard <- c("AGE", "WT", "BMI", "SEX", "RACE")
-      other <- setdiff(names(nmpk_var_dictionary()), standard)
-      choices <- setdiff(names(mapped()), other)
+      guess <- isolate(cov_guess())
+      choices <- isolate(cov_choices())
       inputs <- lapply(names(cov_types), function(type) {
         selectizeInput(
           ns(paste0("cov_", type)), cov_types[[type]],
@@ -376,11 +425,7 @@ mod_data_upload_server <- function(id) {
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel(
-          sprintf(
-            "Covariates (%d continuous, %d categorical, %d time-varying)",
-            length(guess$continuous), length(guess$categorical),
-            length(guess$time_varying)
-          ),
+          tagList("Covariates ", textOutput(ns("cov_count"), inline = TRUE)),
           helpText(
             "Guessed from the column names and values. The covariate checks ",
             "look at these columns only; add the ones that are missing."
@@ -389,6 +434,26 @@ mod_data_upload_server <- function(id) {
           value = "covariates"
         )
       )
+    })
+
+    # A change of the mapping changes the guess. The inputs follow it and keep
+    # what the user added or removed.
+    observeEvent(cov_guess(), {
+      guess <- cov_guess()
+      shown <- cov_shown()
+      cov_shown(guess)
+      if (is.null(shown)) {
+        return()
+      }
+      for (type in names(cov_types)) {
+        id <- paste0("cov_", type)
+        now <- if (id %in% names(input)) input[[id]] else shown[[type]]
+        updateSelectizeInput(
+          session, id,
+          choices = cov_choices(),
+          selected = follow_guess(guess[[type]], shown[[type]], now)
+        )
+      }
     })
 
     # The inputs once they exist (an emptied one is NULL), the guess before.
@@ -403,8 +468,32 @@ mod_data_upload_server <- function(id) {
       })
     })
 
+    output$cov_count <- renderText({
+      cov <- current_covariates()
+      sprintf(
+        "(%d continuous, %d categorical, %d time-varying)",
+        length(cov$continuous), length(cov$categorical),
+        length(intersect(cov$time_varying, cov$continuous))
+      )
+    })
+
+    # What was confirmed, to tell when the inputs have moved on from it.
+    applied <- reactiveVal(NULL)
+    pending <- reactive({
+      was <- applied()
+      if (is.null(confirmed()) || is.null(was)) {
+        return(FALSE)
+      }
+      now <- current_covariates()[names(was$covariates)]
+      !identical(was$mapping, current_mapping()) ||
+        !all(mapply(setequal, was$covariates, now))
+    })
+
     observeEvent(input$confirm, {
       req(mapping_ok())
+      applied(list(
+        mapping = current_mapping(), covariates = current_covariates()
+      ))
       confirmed(prepare_dataset(
         raw(), current_mapping(), loaded()$name,
         covariates = current_covariates(), ignore = ignored()

@@ -63,6 +63,23 @@ mod_profile_ui <- function(id) {
   )
 }
 
+#' The subject to show after the list of subjects changed
+#'
+#' @param subjects The subjects now listed.
+#' @param wanted The subject asked for from a finding, or `NULL`.
+#' @param current The subject shown so far, or `NULL`.
+#' @return `wanted` if listed, else `current` if listed, else the first
+#'   subject; `NULL` when none is listed.
+#' @noRd
+pick_subject <- function(subjects, wanted, current) {
+  keep <- intersect(c(wanted, current), subjects)
+  if (length(keep) > 0) {
+    keep[[1]]
+  } else if (length(subjects) > 0) {
+    subjects[[1]]
+  }
+}
+
 #' Individual profile browser module server
 #'
 #' @param id Module id.
@@ -157,7 +174,8 @@ mod_profile_server <- function(id, data_r, results_r,
       if (!target %in% subject_hits()$check_id) {
         target <- "any"
       }
-      wanted_subject(focus_r()$subject)
+      # Asked for once: after that, the subject shown is the one to keep.
+      wanted_subject(if (!identical(input$show, target)) focus_r()$subject)
       updateSelectInput(session, "show", selected = target)
       updateSelectizeInput(session, "subject", selected = focus_r()$subject)
     })
@@ -176,11 +194,12 @@ mod_profile_server <- function(id, data_r, results_r,
     })
 
     observeEvent(subjects(), {
-      keep <- intersect(wanted_subject(), subjects())
       updateSelectizeInput(
         session, "subject",
-        choices = subjects(), selected = if (length(keep) > 0) keep
+        choices = subjects(),
+        selected = pick_subject(subjects(), wanted_subject(), input$subject)
       )
+      wanted_subject(NULL)
     })
 
     step_subject <- function(by) {

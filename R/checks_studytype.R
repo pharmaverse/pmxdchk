@@ -135,7 +135,7 @@ register_studytype_checks <- function() {
   register_check(
     id = "CORE-STUDYTYPE-001",
     fn = check_study_type,
-    title = "Study Type Inference and User Confirmation",
+    title = "Study Type Inference",
     domain = "studytype",
     severity = "Critical",
     profile = FALSE,

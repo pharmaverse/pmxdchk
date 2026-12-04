@@ -255,7 +255,7 @@ findings_list <- function(df, states) {
       ),
       df$title, df$check_id
     ),
-    severity = df$severity,
+    severity = ifelse(df$kind == "summary", "", df$severity),
     result = result_label(df$status, df$n_flagged, df$unit),
     triage = ifelse(needs_review, unname(labels[state]), ""),
     status = df$status,
@@ -373,12 +373,17 @@ mod_findings_server <- function(id, results_r) {
 
     # A re-run keeps the decisions on findings it did not change, the comments
     # on every finding still to review, and the decisions on subjects a check
-    # still flags. Another dataset clears them all.
+    # still flags. Another dataset clears them all. The finding shown stays if
+    # it is still to review; otherwise the first one to review is opened.
     observeEvent(results_r(), {
       res <- results_r()
       review <- res$check_id[res$status %in% c("flag", "error")]
       keep <- unchanged_findings(previous(), res)
-      selected(NULL)
+      open <- intersect(selected(), review)
+      if (length(open) == 0 && length(review) > 0) {
+        open <- review[order_findings(res[res$check_id %in% review, ])][1]
+      }
+      selected(if (length(open) > 0) open)
       states(states()[names(states()) %in% keep])
       comments(comments()[names(comments()) %in% review])
       subject_states(current_subject_decisions(subject_states(), res))
@@ -505,6 +510,13 @@ mod_findings_server <- function(id, results_r) {
       )
     }, ignoreInit = TRUE)
 
+    # A finding that is no longer listed is not shown either.
+    observeEvent(listed(), {
+      if (!is.null(selected()) && !selected() %in% listed()$check_id) {
+        selected(NULL)
+      }
+    })
+
     observeEvent(input$table_rows_selected, {
       selected(listed()$check_id[input$table_rows_selected])
     })
@@ -527,8 +539,9 @@ mod_findings_server <- function(id, results_r) {
     })
     outputOptions(output, "needs_triage", suspendWhenHidden = FALSE)
 
-    observeEvent(selected(), {
-      id <- selected()
+    # Also after a re-run, which can drop the decision on the finding shown.
+    observeEvent(list(selected(), results_r()), {
+      id <- req(selected())
       state <- if (id %in% names(states())) states()[[id]] else "untriaged"
       comment <- if (id %in% names(comments())) comments()[[id]] else ""
       updateRadioButtons(session, "state", selected = state)
@@ -563,7 +576,9 @@ mod_findings_server <- function(id, results_r) {
         tags$h5(class = "mb-2", r$title),
         div(
           class = "d-flex flex-wrap align-items-center gap-1 mb-3",
-          ui_badge(r$severity, severity_type(r$severity)),
+          if (r$kind != "summary") {
+            ui_badge(r$severity, severity_type(r$severity))
+          },
           switch(r$status,
             flag = ui_badge(
               paste(flagged_label(r$n_flagged, r$unit), "flagged"), "danger"
@@ -622,25 +637,28 @@ mod_findings_server <- function(id, results_r) {
                 )
               }
             ),
-            div(
-              class = "d-flex flex-wrap align-items-center gap-2 mb-2",
-              uiOutput(ns("subject_decision"), inline = TRUE),
+            # With one subject, the decision on the finding is the decision.
+            if (length(affected()) > 1) {
               div(
-                class = "btn-group btn-group-sm ms-auto",
-                actionButton(
-                  ns("subject_accept"), "Issue to fix",
-                  class = "btn-outline-secondary"
-                ),
-                actionButton(
-                  ns("subject_reject"), "Not an issue",
-                  class = "btn-outline-secondary"
-                ),
-                actionButton(
-                  ns("subject_clear"), "Same as the finding",
-                  class = "btn-outline-secondary"
+                class = "d-flex flex-wrap align-items-center gap-2 mb-2",
+                uiOutput(ns("subject_decision"), inline = TRUE),
+                div(
+                  class = "btn-group btn-group-sm ms-auto",
+                  actionButton(
+                    ns("subject_accept"), "Issue to fix",
+                    class = "btn-outline-secondary"
+                  ),
+                  actionButton(
+                    ns("subject_reject"), "Not an issue",
+                    class = "btn-outline-secondary"
+                  ),
+                  actionButton(
+                    ns("subject_clear"), "Same as the finding",
+                    class = "btn-outline-secondary"
+                  )
                 )
               )
-            ),
+            },
             if (finding_has_profile(r)) {
               plotOutput(ns("plot"), height = "340px")
             }

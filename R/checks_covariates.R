@@ -19,16 +19,19 @@ check_cov_fixed_consistency <- function(data, thresholds) {
   }
 
   flagged <- list()
+  id <- as.character(data$ID)
   for (cv in covs) {
-    values <- tapply(
-      as.character(data[[cv]]), as.character(data$ID),
-      function(x) paste(sort(unique(x[!is.na(x)])), collapse = " | ")
-    )
-    bad <- grep(" | ", values, fixed = TRUE)
-    if (length(bad) > 0) {
+    value <- as.character(data[[cv]])
+    first <- !is.na(id) & !is.na(value) &
+      !duplicated(paste(id, value, sep = "\r"))
+    bad <- first & id %in% id[first][duplicated(id[first])]
+    if (any(bad)) {
+      values <- tapply(
+        value[bad], id[bad], function(x) paste(sort(x), collapse = " | ")
+      )
       flagged[[cv]] <- tibble::tibble(
-        ID = names(values)[bad], variable = cv,
-        values = unname(as.character(values[bad]))
+        ID = names(values), variable = cv,
+        values = unname(as.character(values))
       )
     }
   }
@@ -323,7 +326,8 @@ register_covariates_checks <- function() {
     rule = paste0(
       "Using one value per subject, flags continuous covariates outside ",
       "the boxplot fences Q1 - k x IQR and Q3 + k x IQR, where k is the ",
-      "boxplot fence set in Settings (default 3, Tukey's far-out limit). ",
+      "boxplot fence set in the thresholds (default 3, Tukey's far-out ",
+      "limit). ",
       "Laboratory covariates (creatinine, CrCL, eGFR, albumin, ALT, AST, ",
       "bilirubin) are right-skewed and are assessed on the log scale; a ",
       "value of zero or below is flagged."

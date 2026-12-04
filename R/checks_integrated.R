@@ -224,7 +224,8 @@ register_integrated_checks <- function() {
     rule = paste0(
       "Compares the per-study median of each continuous covariate and ",
       "flags a covariate whose highest and lowest study medians differ ",
-      "more than the cross-study ratio set in Settings (default 2-fold). ",
+      "more than the cross-study ratio set in the thresholds (default ",
+      "2-fold). ",
       "Dose amounts are listed but not flagged."
     ),
     guidance = paste0(
