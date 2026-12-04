@@ -121,6 +121,80 @@ export_finding_tables <- function(findings) {
   }))
 }
 
+#' No decisions by subject
+#'
+#' @return A data frame with the columns `check_id`, `ID`, and `triage_state`
+#'   and no rows.
+#' @noRd
+no_subject_decisions <- function() {
+  data.frame(
+    check_id = character(), ID = character(), triage_state = character(),
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Subject decisions that still apply after a re-run
+#'
+#' A decision made for a subject stays as long as the check still flags and
+#' the subject is still among its subjects.
+#'
+#' @param subject_triage Data frame with `check_id`, `ID`, `triage_state`.
+#' @param findings The findings of the new run, or `NULL`.
+#' @return The rows of `subject_triage` that still apply.
+#' @noRd
+current_subject_decisions <- function(subject_triage, findings) {
+  results <- attr(findings, "results")
+  keep <- vapply(seq_len(nrow(subject_triage)), function(i) {
+    result <- results[[subject_triage$check_id[i]]]
+    identical(result$status, "flag") &&
+      subject_triage$ID[i] %in% result$subjects
+  }, logical(1))
+  subject_triage[keep, , drop = FALSE]
+}
+
+#' The decision that applies to each subject of each finding
+#'
+#' The list to hand over: for every finding to review, its subjects with the
+#' decision made for the subject or, where there is none, the decision on
+#' the finding.
+#'
+#' @param findings The findings of [run_nmpk_checks()].
+#' @param triage Optional data frame of decisions on the findings, with
+#'   `check_id`, `triage_state`, and `triage_comment`.
+#' @param subject_triage Optional data frame of decisions on subjects, with
+#'   `check_id`, `ID`, and `triage_state`.
+#' @return A tibble with one row per finding and subject: `check_id`, `title`,
+#'   `severity`, `ID`, `triage_state`, `decided_for` (`"subject"` or
+#'   `"finding"`), and `triage_comment` (the comment on the finding).
+#' @noRd
+export_subject_decisions <- function(findings, triage = NULL,
+                                     subject_triage = NULL) {
+  results <- attr(findings, "results")
+  review <- findings[findings$status %in% c("flag", "error"), ]
+  out <- dplyr::bind_rows(lapply(seq_len(nrow(review)), function(i) {
+    ids <- results[[review$check_id[i]]]$subjects
+    tibble::tibble(
+      check_id = rep(review$check_id[i], length(ids)),
+      title = rep(review$title[i], length(ids)),
+      severity = rep(review$severity[i], length(ids)),
+      ID = ids
+    )
+  }))
+  on_finding <- match(out$check_id, triage$check_id)
+  state <- as.character(triage$triage_state)[on_finding]
+  state[is.na(state)] <- "untriaged"
+  comment <- as.character(triage$triage_comment)[on_finding]
+  comment[is.na(comment)] <- ""
+  own <- as.character(subject_triage$triage_state)[match(
+    paste(out$check_id, out$ID),
+    paste(subject_triage$check_id, subject_triage$ID)
+  )]
+  out$triage_state <- ifelse(is.na(own), state, own)
+  out$decided_for <- ifelse(is.na(own), "finding", "subject")
+  out$triage_comment <- comment
+  out
+}
+
 #' How a set of findings was produced
 #'
 #' @param findings The findings of [run_nmpk_checks()].
@@ -226,6 +300,10 @@ mod_findings_ui <- function(id) {
               class = "btn-sm btn-outline-secondary"
             ),
             downloadButton(
+              ns("dl_subjects"), "Decisions by subject (CSV)",
+              class = "btn-sm btn-outline-secondary"
+            ),
+            downloadButton(
               ns("dl_tables"), "Subject and summary tables (CSV)",
               class = "btn-sm btn-outline-secondary"
             ),
@@ -276,22 +354,26 @@ mod_findings_ui <- function(id) {
 #' @param id Module id.
 #' @param results_r A reactive returning the findings of [run_nmpk_checks()],
 #'   or `NULL` when no dataset has been checked.
-#' @return A list of two reactives: `to_profiles` changes to
+#' @return A list of three reactives: `to_profiles` changes to
 #'   `list(check_id, subject, time)` each time the user asks to open the profile
-#'   browser from a finding; `triage` returns the review decisions as a data
-#'   frame with `check_id`, `triage_state`, and `triage_comment`.
+#'   browser from a finding; `triage` returns the decisions on the findings as
+#'   a data frame with `check_id`, `triage_state`, and `triage_comment`;
+#'   `subject_triage` returns the decisions made for single subjects, with
+#'   `check_id`, `ID`, and `triage_state`.
 #' @noRd
 mod_findings_server <- function(id, results_r) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     states <- reactiveVal(character())
     comments <- reactiveVal(character())
+    subject_states <- reactiveVal(no_subject_decisions())
     selected <- reactiveVal(NULL)
     to_profiles <- reactiveVal(NULL)
     previous <- reactiveVal(NULL)
 
-    # A re-run keeps the decisions on findings it did not change, and the
-    # comments on every finding still to review. Another dataset clears both.
+    # A re-run keeps the decisions on findings it did not change, the comments
+    # on every finding still to review, and the decisions on subjects a check
+    # still flags. Another dataset clears them all.
     observeEvent(results_r(), {
       res <- results_r()
       review <- res$check_id[res$status %in% c("flag", "error")]
@@ -299,6 +381,7 @@ mod_findings_server <- function(id, results_r) {
       selected(NULL)
       states(states()[names(states()) %in% keep])
       comments(comments()[names(comments()) %in% review])
+      subject_states(current_subject_decisions(subject_states(), res))
       previous(res)
     }, ignoreNULL = FALSE, priority = 10)
 
@@ -511,7 +594,7 @@ mod_findings_server <- function(id, results_r) {
         tags$p(r$rule),
         div(class = "detail-label", "What to do"),
         tags$p(r$guidance),
-        if (finding_has_profile(r)) {
+        if (r$status == "flag" && length(affected()) > 0) {
           tagList(
             div(
               class = "toolbar mt-3 mb-2",
@@ -531,13 +614,36 @@ mod_findings_server <- function(id, results_r) {
                   class = "btn-outline-secondary"
                 )
               ),
-              actionLink(
-                ns("to_profiles"), "Open in Profiles",
-                icon = icon("arrow-up-right-from-square"),
-                class = "ms-auto pb-2"
+              if (finding_has_profile(r)) {
+                actionLink(
+                  ns("to_profiles"), "Open in Profiles",
+                  icon = icon("arrow-up-right-from-square"),
+                  class = "ms-auto pb-2"
+                )
+              }
+            ),
+            div(
+              class = "d-flex flex-wrap align-items-center gap-2 mb-2",
+              uiOutput(ns("subject_decision"), inline = TRUE),
+              div(
+                class = "btn-group btn-group-sm ms-auto",
+                actionButton(
+                  ns("subject_accept"), "Issue to fix",
+                  class = "btn-outline-secondary"
+                ),
+                actionButton(
+                  ns("subject_reject"), "Not an issue",
+                  class = "btn-outline-secondary"
+                ),
+                actionButton(
+                  ns("subject_clear"), "Same as the finding",
+                  class = "btn-outline-secondary"
+                )
               )
             ),
-            plotOutput(ns("plot"), height = "340px")
+            if (finding_has_profile(r)) {
+              plotOutput(ns("plot"), height = "340px")
+            }
           )
         },
         lapply(names(tables), function(key) {
@@ -558,6 +664,49 @@ mod_findings_server <- function(id, results_r) {
     }
     observeEvent(input$prev_subject, step_subject(-1))
     observeEvent(input$next_subject, step_subject(1))
+
+    # A decision of its own for the subject shown; without one the subject
+    # follows the decision on the finding.
+    decide_subject <- function(state) {
+      req(selected(), input$subject %in% affected())
+      st <- subject_states()
+      st <- st[!(st$check_id == selected() & st$ID == input$subject), ]
+      if (!is.null(state)) {
+        st <- rbind(st, data.frame(
+          check_id = selected(), ID = input$subject, triage_state = state,
+          stringsAsFactors = FALSE
+        ))
+      }
+      subject_states(st)
+    }
+    observeEvent(input$subject_accept, decide_subject("accept"))
+    observeEvent(input$subject_reject, decide_subject("reject"))
+    observeEvent(input$subject_clear, decide_subject(NULL))
+
+    output$subject_decision <- renderUI({
+      req(selected(), input$subject %in% affected())
+      st <- subject_states()
+      st <- st[st$check_id == selected(), ]
+      own <- st$triage_state[st$ID == input$subject]
+      labels <- c(accept = "issue to fix", reject = "not an issue")
+      tagList(
+        tags$span(class = "text-body-secondary", "This subject:"),
+        if (length(own) == 0) {
+          ui_badge("same as the finding")
+        } else {
+          ui_badge(
+            labels[[own]], if (own == "accept") "warning" else "success"
+          )
+        },
+        tags$span(
+          class = "text-body-secondary small",
+          sprintf(
+            "%d of %d subjects with a decision of their own",
+            nrow(st), length(affected())
+          )
+        )
+      )
+    })
 
     output$plot <- renderPlot({
       r <- selected_result()
@@ -626,12 +775,23 @@ mod_findings_server <- function(id, results_r) {
         readr::write_csv(export_run_info(results_r()), file)
       }
     )
+    triage <- reactive(
+      export()[, c("check_id", "triage_state", "triage_comment")]
+    )
+    output$dl_subjects <- downloadHandler(
+      filename = function() "pmxdchk_decisions_by_subject.csv",
+      content = function(file) {
+        readr::write_csv(
+          export_subject_decisions(results_r(), triage(), subject_states()),
+          file
+        )
+      }
+    )
 
     list(
       to_profiles = reactive(to_profiles()),
-      triage = reactive(
-        export()[, c("check_id", "triage_state", "triage_comment")]
-      )
+      triage = triage,
+      subject_triage = reactive(subject_states())
     )
   })
 }

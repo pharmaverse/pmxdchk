@@ -181,3 +181,16 @@ test_that("write_check_report draws a dataset that needed a mapping", {
   expect_match(html, "Dataset at a glance", fixed = TRUE)
   expect_match(html, "mapping: TIME", fixed = TRUE)
 })
+
+test_that("the report lists the decisions made for single subjects", {
+  findings <- report_findings()
+  own <- data.frame(
+    check_id = "CORE-DOSE-001", ID = "1", triage_state = "reject"
+  )
+  html <- report_html(findings, subject_triage = own)
+  expect_match(html, "Decisions made for single subjects", fixed = TRUE)
+  expect_no_match(
+    report_html(findings), "Decisions made for single subjects",
+    fixed = TRUE
+  )
+})

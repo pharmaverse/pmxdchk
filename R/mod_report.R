@@ -53,9 +53,12 @@ mod_report_ui <- function(id) {
 #'   or `NULL`.
 #' @param triage_r A reactive returning the review decisions as a data frame
 #'   with `check_id`, `triage_state`, and `triage_comment`.
+#' @param subject_triage_r A reactive returning the decisions made for single
+#'   subjects, with `check_id`, `ID`, and `triage_state`.
 #' @return Invisibly `NULL`.
 #' @noRd
-mod_report_server <- function(id, results_r, triage_r) {
+mod_report_server <- function(id, results_r, triage_r,
+                              subject_triage_r = reactive(NULL)) {
   moduleServer(id, function(input, output, session) {
     output$notice <- renderUI({
       if (is.null(results_r())) {
@@ -77,7 +80,8 @@ mod_report_server <- function(id, results_r, triage_r) {
           report <- build_check_report(
             req(results_r()),
             title = input$title, detail = input$detail,
-            triage = triage_r(), max_rows = max_rows,
+            triage = triage_r(), subject_triage = subject_triage_r(),
+            max_rows = max_rows,
             plots = isTRUE(input$plots)
           )
           htmltools::save_html(report, file)

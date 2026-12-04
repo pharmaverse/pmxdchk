@@ -18,6 +18,10 @@
 #'   `check_id`, `triage_state` (`"accept"`: issue to fix, `"reject"`: not an
 #'   issue, `"untriaged"`), and `triage_comment`, such as the findings exported
 #'   by the app.
+#' @param subject_triage Optional data frame of decisions made for single
+#'   subjects of a finding, with the columns `check_id`, `ID`, and
+#'   `triage_state`. A subject without one follows the decision on the
+#'   finding.
 #' @param max_rows Maximum number of rows shown per table. A longer table is
 #'   cut, and the report says so.
 #' @param max_subjects Maximum number of subjects whose profile is drawn per
@@ -37,13 +41,15 @@ write_check_report <- function(findings, file,
                                title = "Dataset check report",
                                detail = c("review", "all"),
                                triage = NULL,
+                               subject_triage = NULL,
                                max_rows = 50,
                                max_subjects = 6,
                                plots = TRUE) {
   detail <- match.arg(detail)
   report <- build_check_report(
     findings,
-    title = title, detail = detail, triage = triage, max_rows = max_rows,
+    title = title, detail = detail, triage = triage,
+    subject_triage = subject_triage, max_rows = max_rows,
     max_subjects = max_subjects, plots = plots
   )
   htmltools::save_html(report, file)
@@ -70,6 +76,8 @@ order_findings <- function(findings) {
 #' @param detail `"review"` or `"all"`, see [write_check_report()].
 #' @param triage Optional data frame with `check_id`, `triage_state`, and
 #'   `triage_comment`.
+#' @param subject_triage Optional data frame with `check_id`, `ID`, and
+#'   `triage_state`.
 #' @param max_rows Maximum number of rows shown per table.
 #' @param max_subjects Maximum number of subject profiles per finding.
 #' @param plots Whether to include the plots.
@@ -77,6 +85,7 @@ order_findings <- function(findings) {
 #' @noRd
 build_check_report <- function(findings, title = "Dataset check report",
                                detail = "review", triage = NULL,
+                               subject_triage = NULL,
                                max_rows = 50, max_subjects = 6,
                                plots = TRUE) {
   tags <- htmltools::tags
@@ -163,7 +172,8 @@ build_check_report <- function(findings, title = "Dataset check report",
         report_finding(
           results[[id]],
           if (!is.null(triage) && review[i]) decision[i, ],
-          max_rows, data, max_subjects
+          max_rows, data, max_subjects,
+          subject_triage[subject_triage$check_id %in% id, , drop = FALSE]
         )
       }),
       tags$h2("All checks and summaries"),
@@ -375,10 +385,12 @@ report_decisions <- function(check_id, triage) {
 #' @param max_rows Maximum number of rows shown per table.
 #' @param data Optional mapped dataset for the subject profiles.
 #' @param max_subjects Maximum number of subject profiles.
+#' @param subject_triage Decisions made for single subjects of this finding:
+#'   a data frame with `ID` and `triage_state`, or `NULL`.
 #' @return A tag.
 #' @noRd
 report_finding <- function(result, decision, max_rows, data = NULL,
-                           max_subjects = 6) {
+                           max_subjects = 6, subject_triage = NULL) {
   tags <- htmltools::tags
   records <- result$flagged_records
   if (!is.null(records)) {
@@ -388,7 +400,17 @@ report_finding <- function(result, decision, max_rows, data = NULL,
       as.data.frame(records[, intersect(keep, names(records)), drop = FALSE])
     )
   }
+  labels <- c(accept = "issue to fix", reject = "not an issue")
+  by_subject <- if (!is.null(subject_triage) && nrow(subject_triage) > 0) {
+    data.frame(
+      ID = subject_triage$ID,
+      Decision = unname(labels[subject_triage$triage_state]),
+      stringsAsFactors = FALSE
+    )
+  }
   tables <- list(
+    "Decisions made for single subjects (the others follow the finding)" =
+      by_subject,
     "Affected records (row: row number in the dataset)" = records,
     "Subjects" = result$subject_list,
     "Summary" = result$summary_table

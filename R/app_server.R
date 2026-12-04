@@ -113,7 +113,9 @@ app_server <- function(input, output, session) {
   review <- mod_findings_server("findings", results)
   to_profiles <- review$to_profiles
   mod_profile_server("profile", data_r, results, to_profiles)
-  mod_report_server("report", results, review$triage)
+  mod_report_server(
+    "report", results, review$triage, review$subject_triage
+  )
 
   observeEvent(to_profiles(), {
     bslib::nav_select("main_nav", "Profiles", session = session)

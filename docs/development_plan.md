@@ -43,6 +43,8 @@ these points:
   (`continuous`, `categorical`, `time_varying`), guessed when not given.
   Nothing a check depends on is found by a name pattern the user cannot see
   (§6).
+- **A decision can be made per subject.** The decision on a finding applies
+  to all its subjects unless one is given its own (§3.3).
 - **The dataset is prepared once** (`prepare_dataset()`) and travels with the
   findings, and a check result states its subjects, the columns the check
   added, and whether a profile helps (§5).
