@@ -89,10 +89,10 @@ check_cmp_magnitude <- function(data, thresholds) {
   if (!"DVID" %in% names(data)) {
     return(result_skip("No DVID variable present."))
   }
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
-  dv <- suppressWarnings(as.numeric(data$DV))
-  quant <- evid %in% 0 & mdv %in% 0 & !is.na(dv) & dv > 0 & !is.na(data$DVID)
+  evid <- data$EVID
+  mdv <- data$MDV
+  dv <- data$DV
+  quant <- is_obs(evid) & mdv %in% 0 & !is.na(dv) & dv > 0 & !is.na(data$DVID)
   if (sum(quant) < 3 || length(unique(data$DVID[quant])) < 2) {
     return(result_skip("Fewer than two DVID groups with quantifiable data."))
   }

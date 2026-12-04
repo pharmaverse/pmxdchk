@@ -49,17 +49,13 @@ mod_report_ui <- function(id) {
 #' Report module server
 #'
 #' @param id Module id.
-#' @param results_r A reactive returning the findings tibble from
-#'   [run_nmpk_checks()] (with check results attached), or `NULL`.
+#' @param results_r A reactive returning the findings of [run_nmpk_checks()],
+#'   or `NULL`.
 #' @param triage_r A reactive returning the review decisions as a data frame
 #'   with `check_id`, `triage_state`, and `triage_comment`.
-#' @param run_r A reactive returning how the findings were produced, see
-#'   `export_run_info()`.
-#' @param data_r A reactive returning the mapped dataset, for the plots.
 #' @return Invisibly `NULL`.
 #' @noRd
-mod_report_server <- function(id, results_r, triage_r, run_r,
-                              data_r = reactive(NULL)) {
+mod_report_server <- function(id, results_r, triage_r) {
   moduleServer(id, function(input, output, session) {
     output$notice <- renderUI({
       if (is.null(results_r())) {
@@ -79,10 +75,10 @@ mod_report_server <- function(id, results_r, triage_r, run_r,
         }
         withProgress(message = "Writing the report...", value = 0.5, {
           report <- build_check_report(
-            req(results_r()), run_r(),
+            req(results_r()),
             title = input$title, detail = input$detail,
             triage = triage_r(), max_rows = max_rows,
-            data = if (isTRUE(input$plots)) data_r()
+            plots = isTRUE(input$plots)
           )
           htmltools::save_html(report, file)
         })

@@ -9,14 +9,14 @@
 #' @return A partial check result.
 #' @noRd
 check_obs_mdv_dv <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
-  dv <- suppressWarnings(as.numeric(data$DV))
-  is_dose <- evid %in% c(1, 4)
+  evid <- data$EVID
+  mdv <- data$MDV
+  dv <- data$DV
+  is_dose <- is_dose(evid)
   has_dv <- !is.na(dv) & dv != 0
 
   issue <- rep(NA_character_, nrow(data))
-  issue[which(mdv == 1 & evid == 0 & has_dv)] <- "MDV = 1 with a DV value"
+  issue[which(mdv == 1 & is_obs(evid) & has_dv)] <- "MDV = 1 with a DV value"
   issue[which(is_dose & mdv == 0)] <- "dose record with MDV = 0"
   issue[which(is_dose & has_dv)] <- "dose record with a DV value"
   issue[which(mdv == 0 & is.na(dv))] <- "MDV = 0 with missing DV"
@@ -49,16 +49,16 @@ check_obs_mdv_dv <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_predose <- function(data, thresholds) {
-  time <- suppressWarnings(as.numeric(data$TIME))
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
-  dv <- suppressWarnings(as.numeric(data$DV))
+  time <- data$TIME
+  evid <- data$EVID
+  mdv <- data$MDV
+  dv <- data$DV
   id <- as.character(data$ID)
 
-  is_dose <- evid %in% c(1, 4) & !is.na(time)
+  is_dose <- is_dose(evid) & !is.na(time)
   first_dose <- tapply(time[is_dose], id[is_dose], min)[id]
   first_dose[is.na(first_dose)] <- 0
-  quant <- which(evid == 0 & mdv == 0 & !is.na(dv) & dv > 0 & !is.na(time))
+  quant <- which(is_obs(evid) & mdv == 0 & !is.na(dv) & dv > 0 & !is.na(time))
   predose <- quant[time[quant] <= first_dose[quant]]
   if (length(predose) == 0) {
     return(result_pass("No quantifiable predose concentrations."))
@@ -102,11 +102,11 @@ check_obs_predose <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_outliers <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
-  dv <- suppressWarnings(as.numeric(data$DV))
+  evid <- data$EVID
+  mdv <- data$MDV
+  dv <- data$DV
 
-  obs <- which(evid == 0 & mdv == 0 & !is.na(dv) & dv > 0)
+  obs <- which(is_obs(evid) & mdv == 0 & !is.na(dv) & dv > 0)
   dose <- reference_dose(data)
   by_dose <- any(!is.na(dose[obs]))
   if (by_dose) {
@@ -179,8 +179,8 @@ check_obs_blq_consistency <- function(data, thresholds) {
       paste0(sum(is_blq), " BLQ record(s); no LLOQ variable to cross-check.")
     ))
   }
-  dv <- suppressWarnings(as.numeric(data$DV))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
+  dv <- data$DV
+  mdv <- data$MDV
   lloq <- suppressWarnings(as.numeric(data[[lloq_col]]))
 
   issue <- rep(NA_character_, nrow(data))
@@ -220,9 +220,9 @@ check_obs_blq_middle <- function(data, thresholds) {
   if (is.na(flag_col)) {
     return(result_skip("No BLQ/CENS variable present."))
   }
-  time <- suppressWarnings(as.numeric(data$TIME))
+  time <- data$TIME
   evid <- if ("EVID" %in% names(data)) {
-    suppressWarnings(as.numeric(data$EVID))
+    data$EVID
   } else {
     rep(0, nrow(data))
   }
@@ -265,10 +265,10 @@ check_obs_blq_middle <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_min_records <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
-  mdv <- suppressWarnings(as.numeric(data$MDV))
-  dv <- suppressWarnings(as.numeric(data$DV))
-  quant <- evid %in% 0 & mdv %in% 0 & !is.na(dv)
+  evid <- data$EVID
+  mdv <- data$MDV
+  dv <- data$DV
+  quant <- is_obs(evid) & mdv %in% 0 & !is.na(dv)
   keys <- intersect(c("ID", "OCC"), names(data))
 
   counts <- unique(data[, keys, drop = FALSE])

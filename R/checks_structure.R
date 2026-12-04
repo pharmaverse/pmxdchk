@@ -65,31 +65,21 @@ check_struct_duplicate_records <- function(data, thresholds) {
 #' CORE-STRUCT-002: Variable type and numeric parsability
 #'
 #' Flags expected-numeric variables that contain values which cannot be parsed
-#' as numbers.
+#' as numbers. The values are counted when the dataset is prepared, before they
+#' are converted.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
+#' @param dataset The prepared dataset the check runs on; when `NULL`, the
+#'   values of `data` are counted.
 #' @return A partial check result.
 #' @noRd
-check_struct_numeric_parsable <- function(data, thresholds) {
-  expected <- intersect(
-    c(
-      "ID", "TIME", "EVID", "MDV", "DV", "AMT", "RATE", "II", "ADDL", "CMT",
-      "DVID"
-    ),
-    names(data)
-  )
-  n_bad <- vapply(expected, function(v) {
-    x <- data[[v]]
-    if (is.numeric(x)) {
-      return(0L)
-    }
-    chr <- as.character(x)
-    chr <- chr[!is.na(chr) & trimws(chr) != ""]
-    suppressWarnings(sum(is.na(as.numeric(chr))))
-  }, integer(1))
-
-  bad <- n_bad[n_bad > 0]
+check_struct_numeric_parsable <- function(data, thresholds, dataset = NULL) {
+  bad <- if (is.null(dataset)) {
+    prepare_dataset(data[, setdiff(names(data), ".rowid")])$unparsable
+  } else {
+    dataset$unparsable
+  }
   if (length(bad) == 0) {
     return(result_pass(
       "All expected numeric variables are parsable as numeric."
@@ -116,7 +106,7 @@ check_struct_numeric_parsable <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_struct_evid_validity <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  evid <- data$EVID
   invalid <- !(evid %in% c(0, 1, 2, 3, 4))
   n <- sum(invalid)
   if (n == 0) {
@@ -138,14 +128,14 @@ check_struct_evid_validity <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_struct_record_counts <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  evid <- data$EVID
   summary <- tibble::tibble(
     metric = c("subjects", "records", "observations", "doses"),
     value = c(
       dplyr::n_distinct(data$ID),
       nrow(data),
-      sum(evid == 0, na.rm = TRUE),
-      sum(evid %in% c(1, 4), na.rm = TRUE)
+      sum(is_obs(evid), na.rm = TRUE),
+      sum(is_dose(evid), na.rm = TRUE)
     )
   )
   result_pass(
@@ -170,9 +160,9 @@ check_struct_record_counts <- function(data, thresholds) {
 #' @noRd
 check_struct_missingness <- function(data, thresholds) {
   cols <- grep("^\\.", names(data), value = TRUE, invert = TRUE)
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  evid <- data$EVID
   event <- ifelse(
-    evid %in% c(1, 4), "dose", ifelse(evid %in% 0, "observation", "other")
+    is_dose(evid), "dose", ifelse(is_obs(evid), "observation", "other")
   )
   covariates <- c(
     continuous_covariates(data),
@@ -227,7 +217,7 @@ check_struct_missingness <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_struct_evid4_uniqueness <- function(data, thresholds) {
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  evid <- data$EVID
   resets <- which(evid == 4)
   if (length(resets) == 0) {
     return(result_skip("No EVID=4 reset-dose records present."))

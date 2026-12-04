@@ -106,10 +106,10 @@ reference_dose <- function(data) {
     return(rep(NA_real_, n))
   }
   id <- as.character(data$ID)
-  amt <- suppressWarnings(as.numeric(data$AMT))
-  is_dose <- suppressWarnings(as.numeric(data$EVID)) %in% c(1, 4) &
+  amt <- data$AMT
+  is_dose <- data$EVID %in% c(1, 4) &
     !is.na(amt) & amt > 0
-  ord <- order(id, suppressWarnings(as.numeric(data$TIME)), !is_dose)
+  ord <- order(id, data$TIME, !is_dose)
   id <- id[ord]
   amt <- amt[ord]
   is_dose <- is_dose[ord]
@@ -139,7 +139,7 @@ reference_dose <- function(data) {
 #' @noRd
 obs_group <- function(data) {
   obs <- if ("EVID" %in% names(data)) {
-    suppressWarnings(as.numeric(data$EVID)) %in% 0
+    data$EVID %in% 0
   } else {
     rep(TRUE, nrow(data))
   }

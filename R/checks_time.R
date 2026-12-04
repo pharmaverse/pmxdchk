@@ -9,9 +9,9 @@
 #' @return A partial check result.
 #' @noRd
 check_time_nondecreasing <- function(data, thresholds) {
-  time <- suppressWarnings(as.numeric(data$TIME))
+  time <- data$TIME
   reset <- if ("EVID" %in% names(data)) {
-    suppressWarnings(as.numeric(data$EVID)) %in% c(3, 4)
+    data$EVID %in% c(3, 4)
   } else {
     rep(FALSE, nrow(data))
   }
@@ -50,13 +50,13 @@ check_time_nondecreasing <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_time_same_time_events <- function(data, thresholds) {
-  time <- suppressWarnings(as.numeric(data$TIME))
-  evid <- suppressWarnings(as.numeric(data$EVID))
+  time <- data$TIME
+  evid <- data$EVID
   key <- paste(data$ID, time, sep = "_")
   if ("CMT" %in% names(data)) {
     key <- paste(key, data$CMT, sep = "_")
   }
-  is_dose <- evid %in% c(1, 4) & !is.na(time)
+  is_dose <- is_dose(evid) & !is.na(time)
 
   doses_per_key <- tapply(is_dose, key, sum)
   bad_keys <- names(doses_per_key)[doses_per_key > 1]
@@ -86,9 +86,9 @@ check_time_same_time_events <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_time_negative <- function(data, thresholds) {
-  time <- suppressWarnings(as.numeric(data$TIME))
+  time <- data$TIME
   evid <- if ("EVID" %in% names(data)) {
-    suppressWarnings(as.numeric(data$EVID))
+    data$EVID
   } else {
     rep(NA_real_, nrow(data))
   }
@@ -96,7 +96,7 @@ check_time_negative <- function(data, thresholds) {
   if (length(neg) == 0) {
     return(result_pass("No negative TIME values."))
   }
-  is_dose <- evid %in% c(1, 4)
+  is_dose <- is_dose(evid)
   assessment <- ifelse(is_dose[neg], "dose record", "predose (expected)")
   by <- tibble::tibble(assessment = assessment)
   if (all(c("VISIT", "ID") %in% names(data))) {
@@ -147,10 +147,10 @@ check_time_actual_nominal <- function(data, thresholds) {
   if (!"NTIME" %in% names(data)) {
     return(result_skip("No nominal time variable present."))
   }
-  actual <- suppressWarnings(as.numeric(data$TIME))
-  nominal <- suppressWarnings(as.numeric(data$NTIME))
+  actual <- data$TIME
+  nominal <- data$NTIME
   is_obs <- if ("EVID" %in% names(data)) {
-    suppressWarnings(as.numeric(data$EVID)) %in% 0
+    data$EVID %in% 0
   } else {
     rep(TRUE, nrow(data))
   }

@@ -4,7 +4,12 @@
 \alias{run_nmpk_checks}
 \title{Run NONMEM dataset quality checks}
 \usage{
-run_nmpk_checks(data, mapping = NULL, thresholds = default_thresholds())
+run_nmpk_checks(
+  data,
+  mapping = NULL,
+  thresholds = default_thresholds(),
+  dataset = NULL
+)
 }
 \arguments{
 \item{data}{A data frame of a NONMEM-style (NMPK) dataset.}
@@ -18,17 +23,21 @@ already carries a canonical name given to another column is kept as
 \item{thresholds}{A named list of thresholds; see \code{\link[=default_thresholds]{default_thresholds()}}.
 Elements not supplied fall back to their defaults. Each must be a single
 non-negative number.}
+
+\item{dataset}{Optional name of the dataset, shown in reports and exports.
+By default the name of the object passed as \code{data}.}
 }
 \value{
 A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
 \code{severity}, \code{status}, \code{n_flagged}, \code{unit} (what \code{n_flagged} counts, for
-example \code{"record"} or \code{"subject"}), \code{message}. How the checks were run is
-attached as the attributes \code{"thresholds"}, \code{"mapping"}, and \code{"run_time"},
-with the study types inferred by \code{\link[=infer_study_type]{infer_study_type()}} as \code{"study_type"},
-and the full result of each check (its flagged records, subject list,
-and summary table) as the \code{"results"} attribute, a list named by check
-ID. \code{\link[=write_check_report]{write_check_report()}} turns the findings into a
-report.
+example \code{"record"} or \code{"subject"}), \code{message}. The findings carry what
+is needed to report on them, as attributes: \code{"results"}, the full result
+of each check (its flagged records, subject list, and summary table) in
+a list named by check ID; \code{"dataset"}, the dataset as it was checked
+(\code{data}), as it was given (\code{raw}), its \code{mapping}, and its \code{name};
+\code{"thresholds"}; \code{"run_time"}; and \code{"study_type"}, the study types
+inferred by \code{\link[=infer_study_type]{infer_study_type()}}. \code{\link[=write_check_report]{write_check_report()}} turns the
+findings into a report.
 }
 \description{
 Headless entry point and the same path the Shiny app uses. Applies the

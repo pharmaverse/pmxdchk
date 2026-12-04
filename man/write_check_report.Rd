@@ -7,13 +7,12 @@
 write_check_report(
   findings,
   file,
-  data = NULL,
   title = "Dataset check report",
-  dataset = NULL,
   detail = c("review", "all"),
   triage = NULL,
   max_rows = 50,
-  max_subjects = 6
+  max_subjects = 6,
+  plots = TRUE
 )
 }
 \arguments{
@@ -21,13 +20,7 @@ write_check_report(
 
 \item{file}{Path of the HTML file to write.}
 
-\item{data}{The dataset that was checked, as it was passed to
-\code{\link[=run_nmpk_checks]{run_nmpk_checks()}}. It is needed for the plots; without it the report has
-none.}
-
 \item{title}{Title of the report.}
-
-\item{dataset}{Name of the dataset that was checked, shown in the report.}
 
 \item{detail}{Which checks are described in detail: \code{"review"} for the
 checks that flagged or failed, \code{"all"} for every check that ran. Every
@@ -43,6 +36,8 @@ cut, and the report says so.}
 
 \item{max_subjects}{Maximum number of subjects whose profile is drawn per
 finding.}
+
+\item{plots}{Whether to include the plots.}
 }
 \value{
 \code{file}, invisibly.
@@ -51,11 +46,10 @@ finding.}
 Writes the findings of \code{\link[=run_nmpk_checks]{run_nmpk_checks()}} to a single HTML file: key figures
 and the outcome of the checks at a glance, the findings to review, and for
 each one the rule that was applied, what to do about it, and the affected
-records and subjects. When the dataset is given, the report also shows the
-concentration-time profiles of all subjects with the flagged observations
-marked, and the profiles of the subjects of each finding. The file needs no
-other file and no software beyond a web browser; print it from the browser
-to get a PDF.
+records and subjects. The report also shows the concentration-time profiles
+of all subjects with the flagged observations marked, and the profiles of
+the subjects of each finding. The file needs no other file and no software
+beyond a web browser; print it from the browser to get a PDF.
 }
 \examples{
 findings <- run_nmpk_checks(
@@ -63,5 +57,5 @@ findings <- run_nmpk_checks(
   mapping = guess_mapping(names(adppk_corrupted))
 )
 file <- tempfile(fileext = ".html")
-write_check_report(findings, file, dataset = "adppk_corrupted")
+write_check_report(findings, file)
 }
