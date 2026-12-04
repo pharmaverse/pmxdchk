@@ -56,15 +56,15 @@ test_that("apply_mapping keeps a column whose canonical name is taken", {
   expect_equal(swapped$AVAL, data$DV)
 })
 
-test_that("run_nmpk_checks infers the study type unless one is given", {
-  data <- make_multidose_nmpk()
-  findings <- run_nmpk_checks(data)
-  expect_true("CORE-DOSE-005" %in% findings$check_id)
-  expect_equal(attr(findings, "study_type"), c("All", "Multiple Dose"))
-
-  findings <- run_nmpk_checks(data, study_type = "All")
-  expect_false("CORE-DOSE-005" %in% findings$check_id)
-  expect_equal(attr(findings, "study_type"), "All")
+test_that("every check runs on every dataset or says why it is skipped", {
+  findings <- run_nmpk_checks(make_clean_nmpk()) # single dose, no ADDL or RATE
+  expect_setequal(findings$check_id, names(check_registry()))
+  status <- stats::setNames(findings$status, findings$check_id)
+  expect_equal(status[["CORE-DOSE-005"]], "skip")
+  expect_equal(status[["CORE-DOSE-006"]], "skip")
+  expect_equal(status[["CORE-INT-002"]], "skip")
+  expect_equal(attr(findings, "study_type"), c("All", "Single Dose"))
+  expect_error(run_nmpk_checks(make_clean_nmpk(), study_type = "All"))
 })
 
 test_that("findings state what n_flagged counts", {
@@ -96,15 +96,9 @@ test_that("run_nmpk_checks rejects unknown and invalid thresholds", {
 })
 
 test_that("every registered check runs on the multidose fixture", {
-  st <- c("All", "Multiple Dose", "IV", "Multi-analyte", "Integrated")
-  findings <- run_nmpk_checks(make_multidose_nmpk(), study_type = st)
+  findings <- run_nmpk_checks(make_multidose_nmpk())
   expect_setequal(findings$check_id, names(check_registry()))
   expect_false(any(findings$status %in% c("flag", "error")))
-})
-
-test_that("study-type gating excludes conditional checks for All only", {
-  findings <- run_nmpk_checks(make_multidose_nmpk(), study_type = "All")
-  expect_false("CORE-STRUCT-007" %in% findings$check_id)
 })
 
 test_that("run_nmpk_checks flags injected issues across domains", {
@@ -113,7 +107,7 @@ test_that("run_nmpk_checks flags injected issues across domains", {
   data$AMT[data$ID == 2 & data$EVID == 1] <- 0 # DOSE-001 zero dose
   data$TIME[data$ID == 3 & data$EVID == 1] <- -1 # TIME-003 negative dose time
   data$AGE[data$ID == 4] <- 900 # COV-005 implausible
-  findings <- run_nmpk_checks(data, study_type = c("All", "Multiple Dose"))
+  findings <- run_nmpk_checks(data)
   flagged <- findings$check_id[findings$status == "flag"]
   expect_true(all(
     c("CORE-STRUCT-003", "CORE-DOSE-001", "CORE-TIME-003", "CORE-COV-005")
@@ -162,7 +156,7 @@ test_that("no check errors on degenerate datasets", {
   )
   for (name in names(cases)) {
     expect_no_warning(
-      findings <- run_nmpk_checks(cases[[name]], study_type = st)
+      findings <- run_nmpk_checks(cases[[name]])
     )
     expect_false(any(findings$status == "error"), info = name)
   }

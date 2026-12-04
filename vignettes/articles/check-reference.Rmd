@@ -13,8 +13,8 @@ runs (`r nrow(catalogue)` checks), with the rule it applies and what to do when
 it flags. This page is built from `check_catalogue()`, so it states the rules
 the package actually applies.
 
-A check limited to a study type runs only when that type is inferred from the
-data or confirmed by the user. Cutoffs named in the rules can be changed; the
+Every check runs on every dataset and is skipped when the variables it needs
+are absent or carry no value. Cutoffs named in the rules can be changed; the
 defaults are:
 
 ```{r}
@@ -49,9 +49,6 @@ esc <- function(x) {
 for (domain in intersect(names(domains), catalogue$domain)) {
   checks <- catalogue[catalogue$domain == domain, ]
   checks <- checks[order(checks$check_id), ]
-  runs_for <- ifelse(
-    grepl("All", checks$study_types, fixed = TRUE), "Always", checks$study_types
-  )
   cat("\n\n## ", domains[[domain]], "\n\n", sep = "")
   print(knitr::kable(
     data.frame(
@@ -60,7 +57,7 @@ for (domain in intersect(names(domains), catalogue$domain)) {
         checks$check_id, "</code>"
       ),
       Severity = checks$severity,
-      `Runs for` = runs_for,
+      Needs = checks$needs,
       `What is checked` = esc(checks$rule),
       `What to do` = esc(checks$guidance),
       check.names = FALSE

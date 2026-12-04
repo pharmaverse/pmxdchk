@@ -24,6 +24,7 @@ mod_overview_ui <- function(id) {
         ui_stat("BLQ % (obs)", textOutput(ns("blq_pct")), "arrow-down"),
         ui_stat("Missing DV % (obs)", textOutput(ns("miss_pct")), "ban")
       ),
+      uiOutput(ns("study_type")),
       bslib::card(
         full_screen = TRUE,
         bslib::card_header("Concentration-time profiles, all subjects"),
@@ -124,6 +125,24 @@ mod_overview_server <- function(id, data_r) {
       }
       dv <- suppressWarnings(as.numeric(d$DV))
       paste0(round(100 * sum(is.na(dv) & obs) / sum(obs), 1), "%")
+    })
+
+    output$study_type <- renderUI({
+      req(data_r())
+      types <- infer_study_type(data_r())
+      types <- types[types$applicable & types$study_type != "All", ]
+      div(
+        class = "d-flex flex-wrap align-items-center gap-1 mb-3",
+        tags$span(class = "text-body-secondary me-1", "Study type, inferred:"),
+        if (nrow(types) == 0) {
+          tags$span(class = "text-body-secondary", "not indicated by the data")
+        },
+        lapply(seq_len(nrow(types)), function(i) {
+          tags$span(
+            title = types$reason[i], ui_badge(types$study_type[i], "info")
+          )
+        })
+      )
     })
 
     observeEvent(data_r(), {

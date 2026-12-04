@@ -34,10 +34,12 @@
   checks with it.
 * Mapping a column to a canonical name that another column already carries no
   longer fails; the other column is kept as `<name>_original`.
-* `run_nmpk_checks()` infers the study type with `infer_study_type()` when
-  `study_type` is not given, so the conditional checks run by default; it ran
-  only the general checks before. The types used are returned in the
-  `"study_type"` attribute.
+* The study type no longer decides which checks run. Every check runs on
+  every dataset and skips itself, with the reason, when the variables it
+  needs are absent. `run_nmpk_checks()` loses its `study_type` argument; the
+  inferred types are returned in the `"study_type"` attribute as a
+  description. `check_catalogue()` has a `needs` column in place of
+  `study_types`.
 * New `write_check_report()` writes the findings to a single HTML file: key
   figures and the outcome of the checks, the checks to review, the rule,
   guidance, and affected records and subjects of each one, and the run
@@ -86,6 +88,8 @@
 * New Report tab: downloads the check report with the plots and the review
   decisions and comments, for the findings to review or for every check
   that ran.
+* The step that confirmed the study type is gone: load, map, run. The
+  inferred study type is shown on the Overview tab.
 * Checks do not run while a threshold is empty or negative.
 * Running the checks again keeps the decision on every finding that did not
   change and the comment on every finding still to review; it cleared all of

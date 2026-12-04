@@ -1,9 +1,9 @@
 #' Register a check in the package registry
 #'
-#' Each entry mirrors the columns of `docs/NMPK_QC_Checklist.xlsx`: the function
-#' implementing the check, its minimum variables, applicable study types,
-#' severity, and prerequisite check IDs (the dependency graph the runner sorts
-#' on).
+#' Each entry holds the function implementing the check, its minimum
+#' variables, severity, and prerequisite check IDs (the dependency graph the
+#' runner sorts on). A check decides from the data whether it applies and
+#' skips itself otherwise.
 #'
 #' @param id Character scalar, the check identifier.
 #' @param fn The check function, with signature `function(data, thresholds)`
@@ -14,8 +14,6 @@
 #' @param unit What the check counts in `n_flagged`, in the singular.
 #' @param min_vars Character vector of canonical variables required; the
 #'   check is skipped if any is absent. Use `character()` to always run.
-#' @param study_types Character vector of applicable study types
-#'   (e.g. `"All"`, `"Multiple Dose"`).
 #' @param requires Character vector of prerequisite check IDs.
 #' @param rule Plain-language statement of what is flagged, including any
 #'   cutoff, shown to the reviewer next to each finding.
@@ -26,7 +24,6 @@
 register_check <- function(id, fn, title, domain, severity,
                            unit = "record",
                            min_vars = character(),
-                           study_types = "All",
                            requires = character(),
                            rule = "", guidance = "") {
   the$registry[[id]] <- list(
@@ -37,7 +34,6 @@ register_check <- function(id, fn, title, domain, severity,
     severity = severity,
     unit = unit,
     min_vars = min_vars,
-    study_types = study_types,
     requires = requires,
     rule = rule,
     guidance = guidance
@@ -70,7 +66,6 @@ register_builtin_checks <- function() {
     domain = "studytype",
     severity = "Critical",
     min_vars = character(),
-    study_types = "All",
     rule = paste0(
       "Infers study type from the data: a non-zero ADDL, II, or SS, more ",
       "than one occasion (OCC, DOSNO, PERIOD), or repeated dose records ",
@@ -80,8 +75,8 @@ register_builtin_checks <- function() {
       "that is present but empty or all zero does not count."
     ),
     guidance = paste0(
-      "Confirm or correct the study type on the Data tab. It decides ",
-      "which conditional checks run."
+      "Compare with the study design. The study type is a description; ",
+      "every check decides from the data whether it applies."
     )
   )
 
@@ -93,7 +88,6 @@ register_builtin_checks <- function() {
     severity = "Critical",
     unit = "variable",
     min_vars = character(),
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "ID, TIME, EVID, MDV, DV, and AMT must all be present after ",
@@ -113,7 +107,6 @@ register_builtin_checks <- function() {
     severity = "Critical",
     unit = "value",
     min_vars = character(),
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "ID, TIME, EVID, MDV, DV, AMT, RATE, II, ADDL, CMT, and DVID must ",
@@ -134,7 +127,6 @@ register_builtin_checks <- function() {
     domain = "structure",
     severity = "Critical",
     min_vars = "EVID",
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "EVID must be 0 (observation), 1 (dose), 2 (other), 3 (reset), or 4 ",
@@ -153,7 +145,6 @@ register_builtin_checks <- function() {
     domain = "structure",
     severity = "Medium",
     min_vars = c("ID", "EVID"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Descriptive count of subjects, records, observations (EVID 0), and ",
@@ -169,7 +160,6 @@ register_builtin_checks <- function() {
     domain = "structure",
     severity = "High",
     min_vars = c("ID", "TIME", "EVID"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001"),
     rule = paste0(
       "Flags records sharing the same ID, TIME, EVID and, when present, ",
@@ -192,7 +182,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "variable",
     min_vars = c("EVID", "MDV"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Summarizes missing values per variable and event type. Flags only ",
@@ -214,7 +203,6 @@ register_builtin_checks <- function() {
     domain = "time",
     severity = "Critical",
     min_vars = c("ID", "TIME"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Reads records in dataset row order, without sorting, within each ",
@@ -235,7 +223,6 @@ register_builtin_checks <- function() {
     domain = "dosing",
     severity = "Critical",
     min_vars = c("EVID", "AMT"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags dose records (EVID 1 or 4) with missing, zero, or negative ",
@@ -254,7 +241,6 @@ register_builtin_checks <- function() {
     domain = "observations",
     severity = "Critical",
     min_vars = c("EVID", "MDV", "DV"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001"),
     rule = paste0(
       "Flags MDV = 0 with a missing DV, observation records with MDV = 1 ",
@@ -274,7 +260,6 @@ register_builtin_checks <- function() {
     domain = "observations",
     severity = "High",
     min_vars = c("EVID", "MDV", "DV"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Among quantifiable observations with the same nominal time and ",
@@ -302,7 +287,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "value",
     min_vars = "ID",
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "Using one value per subject, flags continuous covariates outside ",
@@ -325,7 +309,6 @@ register_builtin_checks <- function() {
     domain = "structure",
     severity = "High",
     min_vars = c("ID", "EVID"),
-    study_types = c("Multiple Dose", "Integrated"),
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags subjects, or subject-periods when OCC, PERIOD, or DOSNO ",
@@ -345,7 +328,6 @@ register_builtin_checks <- function() {
     severity = "Critical",
     unit = "subject",
     min_vars = "ID",
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "Reads records in dataset row order, without sorting, and flags a ",
@@ -367,7 +349,6 @@ register_builtin_checks <- function() {
     domain = "time",
     severity = "Medium",
     min_vars = c("ID", "TIME", "EVID"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Flags two or more dose records (EVID 1 or 4) with the same ID, ",
@@ -386,7 +367,6 @@ register_builtin_checks <- function() {
     domain = "time",
     severity = "Medium",
     min_vars = "TIME",
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Negative TIME is kept as it is and summarized. Flags negative TIME ",
@@ -407,7 +387,6 @@ register_builtin_checks <- function() {
     domain = "time",
     severity = "Medium",
     min_vars = "TIME",
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Among observations with the same nominal time (and analyte or ",
@@ -429,7 +408,6 @@ register_builtin_checks <- function() {
     domain = "dosing",
     severity = "High",
     min_vars = c("EVID", "AMT"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Lists the distinct dose amounts. Flags amounts whose log value is ",
@@ -451,7 +429,6 @@ register_builtin_checks <- function() {
     severity = "Critical",
     unit = "subject",
     min_vars = c("ID", "EVID"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags subjects with at least one observation record (EVID 0) and ",
@@ -472,7 +449,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "subject",
     min_vars = c("ID", "EVID", "MDV", "DV"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Flags subjects with a dose record and no observation having MDV = ",
@@ -491,7 +467,6 @@ register_builtin_checks <- function() {
     domain = "observations",
     severity = "Medium",
     min_vars = c("ID", "TIME", "EVID", "MDV", "DV"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Flags a quantifiable observation taken at or before the subject's ",
@@ -513,7 +488,6 @@ register_builtin_checks <- function() {
     severity = "High",
     unit = "subject-covariate",
     min_vars = "ID",
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "SEX, RACE, ETHNIC, COUNTRY and baseline covariates must have one ",
@@ -536,7 +510,6 @@ register_builtin_checks <- function() {
     severity = "High",
     unit = "value",
     min_vars = "ID",
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "Fixed physiological limits, not data-driven: age 0-120 years, ",
@@ -556,7 +529,6 @@ register_builtin_checks <- function() {
     domain = "readiness",
     severity = "High",
     min_vars = character(),
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "When an exclusion flag exists (EXCL, EXCLFL, or a name containing ",
@@ -577,7 +549,6 @@ register_builtin_checks <- function() {
     domain = "readiness",
     severity = "Medium",
     min_vars = character(),
-    study_types = "All",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "Lists variables named like imputation flags (IMPUT, IMPFL, IMP) ",
@@ -596,7 +567,6 @@ register_builtin_checks <- function() {
     domain = "observations",
     severity = "Critical",
     min_vars = c("DV", "MDV"),
-    study_types = c("All", "Single Dose", "Multiple Dose"),
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "BLQ or CENS marks a record as below the limit of quantification ",
@@ -617,7 +587,6 @@ register_builtin_checks <- function() {
     domain = "observations",
     severity = "Medium",
     min_vars = c("ID", "TIME", "DV"),
-    study_types = c("All", "Single Dose", "Multiple Dose"),
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Flags a BLQ observation that has a quantifiable observation both ",
@@ -639,7 +608,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "subject",
     min_vars = c("ID", "EVID", "MDV", "DV"),
-    study_types = c("Single Dose", "Multiple Dose"),
     requires = c("CORE-STUDYTYPE-001", "CORE-OBS-001"),
     rule = paste0(
       "Flags subjects, or subject-occasions when OCC exists, with fewer ",
@@ -659,7 +627,6 @@ register_builtin_checks <- function() {
     domain = "dosing",
     severity = "High",
     min_vars = "EVID",
-    study_types = "Multiple Dose",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags negative or non-integer ADDL, ADDL above zero on a non-dose ",
@@ -678,7 +645,6 @@ register_builtin_checks <- function() {
     domain = "dosing",
     severity = "Critical",
     min_vars = c("EVID", "AMT"),
-    study_types = "IV",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags negative RATE other than -1 (rate estimated) and -2 ",
@@ -700,7 +666,6 @@ register_builtin_checks <- function() {
     domain = "dosing",
     severity = "High",
     min_vars = "EVID",
-    study_types = "Multiple Dose",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags SS values other than 0 or 1, SS = 1 on a non-dose record, ",
@@ -719,7 +684,6 @@ register_builtin_checks <- function() {
     domain = "occasion",
     severity = "High",
     min_vars = c("ID", "TIME"),
-    study_types = c("Multiple Dose", "Integrated"),
     requires = c("CORE-STUDYTYPE-001", "CORE-TIME-001"),
     rule = paste0(
       "Orders each subject's records by TIME and flags a record whose ",
@@ -739,7 +703,6 @@ register_builtin_checks <- function() {
     domain = "compartment",
     severity = "Medium",
     min_vars = "EVID",
-    study_types = "Multi-analyte",
     requires = "CORE-STUDYTYPE-001",
     rule = paste0(
       "When CMT is populated on some records, flags records where it is ",
@@ -759,7 +722,6 @@ register_builtin_checks <- function() {
     severity = "High",
     unit = "DVID",
     min_vars = "DVID",
-    study_types = "Multi-analyte",
     requires = c("CORE-STUDYTYPE-001", "CORE-OBS-001"),
     rule = paste0(
       "Each DVID must map to exactly one analyte label (PARAM, PARAMCD, ",
@@ -779,7 +741,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "DVID group",
     min_vars = c("DVID", "DV", "MDV"),
-    study_types = "Multi-analyte",
     requires = c("CORE-STUDYTYPE-001", "CORE-CMP-002", "CORE-OBS-005"),
     rule = paste0(
       "Compares the median concentration between DVID groups and flags a ",
@@ -799,7 +760,6 @@ register_builtin_checks <- function() {
     severity = "Critical",
     unit = "ID",
     min_vars = "ID",
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-003"),
     rule = paste0(
       "The numeric ID used by NONMEM must identify one subject: flags an ",
@@ -821,7 +781,6 @@ register_builtin_checks <- function() {
     severity = "High",
     unit = "variable",
     min_vars = "STUDYID",
-    study_types = "Integrated",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags SEX, RACE, ETHNIC, or ROUTE when two studies share no value ",
@@ -839,7 +798,6 @@ register_builtin_checks <- function() {
     severity = "High",
     unit = "variable",
     min_vars = "STUDYID",
-    study_types = "Integrated",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Compares the per-study median of each continuous covariate and ",
@@ -861,7 +819,6 @@ register_builtin_checks <- function() {
     severity = "High",
     unit = "variable pair",
     min_vars = character(),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-003"),
     rule = paste0(
       "For each label / code pair named X and XN (for example SEX and ",
@@ -882,7 +839,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "variable",
     min_vars = character(),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags character variables at least 20 characters long where 20% or ",
@@ -903,7 +859,6 @@ register_builtin_checks <- function() {
     severity = "Medium",
     unit = "value",
     min_vars = c("ID", "TIME"),
-    study_types = c("All", "Multiple Dose"),
     requires = c("CORE-STUDYTYPE-001", "CORE-TIME-001", "CORE-COV-004"),
     rule = paste0(
       "For covariates that change within most subjects, flags records ",
@@ -925,7 +880,6 @@ register_builtin_checks <- function() {
     domain = "readiness",
     severity = "Medium",
     min_vars = c("ID", "EVID", "MDV", "DV"),
-    study_types = "All",
     requires = c("CORE-STUDYTYPE-001", "CORE-OBS-001"),
     rule = paste0(
       "Lists every subject flagged by at least one other check, with the ",
@@ -943,7 +897,8 @@ register_builtin_checks <- function() {
 #' when it flags.
 #'
 #' @return A tibble with one row per check: `check_id`, `title`, `domain`,
-#'   `severity`, `study_types`, `rule`, `guidance`.
+#'   `severity`, `needs` (the variables without which the check is skipped),
+#'   `rule`, `guidance`.
 #' @export
 #' @examples
 #' check_catalogue()
@@ -954,7 +909,7 @@ check_catalogue <- function() {
       title = spec$title,
       domain = spec$domain,
       severity = spec$severity,
-      study_types = paste(spec$study_types, collapse = ", "),
+      needs = paste(spec$min_vars, collapse = ", "),
       rule = spec$rule,
       guidance = spec$guidance
     )

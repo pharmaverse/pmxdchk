@@ -13,6 +13,23 @@ understand, locate, and triage issues in a NONMEM dataset. The checklist
 remains the catalogue of *what* we detect; this plan defines *how a human works
 with the results*.
 
+## 0. Design changes since this plan was written
+
+The sections below are the original plan. The package now differs from it in
+these points:
+
+- **The study type is a description, not a gate.** Every check runs on every
+  dataset and skips itself, with the reason, when the variables it needs are
+  absent or carry no value. Each conditional check already had that skip
+  condition, so gating by an inferred and confirmed study type only added a
+  step and dropped checks silently when the inference was wrong. This
+  replaces design principle 6, the confirmation step of Phase 1, and the
+  *Study Type Map* sheet as the rule for selecting checks.
+- **The check report is an HTML file built in R** (`write_check_report()`),
+  not a PDF rendered with rmarkdown; see §3.4 and Phase 5.
+- **`CORE-STRUCT-008`** (subject records contiguous) was added in the package
+  and is not in the checklist spreadsheet.
+
 ## 1. Scope decisions
 
 | Decision | Choice |
