@@ -9,7 +9,7 @@
 
 `pmxdchk` is an open-source R package (part of the [pharmaverse](https://pharmaverse.org/)) for checking the quality of NONMEM-style and ADPPK pharmacometric datasets before modeling. It provides:
 
-- **42 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies. Each check states the rule it applies and what to do when it flags.
+- **42 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies. Each check states the rule it applies and what to do when it flags, and decides from the data whether it applies.
 - **A Shiny app** to load a dataset, look at it, work through the findings with the affected records and subject profiles next to each one, record a decision per finding, and export the results.
 - **A headless entry point**, `run_nmpk_checks()`, that runs the same checks from a script.
 
@@ -36,7 +36,7 @@ library(pmxdchk)
 run_app()
 ```
 
-1. **Data** — upload a delimited text file (`.csv`, `.txt`, `.dat`) or load a built-in example, confirm the variable mapping and the inferred study type, and run the checks. CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL` are mapped to NONMEM names automatically.
+1. **Data** — upload a delimited text file (`.csv`, `.txt`, `.dat`) or load a built-in example, confirm the variable mapping, and run the checks. CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL` are mapped to NONMEM names automatically.
 2. **Overview** — counts, concentration-time profiles of all subjects, dose levels, and missing values.
 3. **Findings** — the checks to review, most severe first. Each shows its rule, the affected records, the profile of each affected subject, and what to do. A decision stays in place when the checks are run again and the finding has not changed. Four CSV exports: the findings with decisions and comments, the flagged records with the columns of the uploaded file, the subject and summary tables, and the run information (dataset, time, package version, study type, thresholds, mapping).
 4. **Profiles** — any subject's profile and records, with flagged records marked.
@@ -53,7 +53,6 @@ library(pmxdchk)
 # Map CDISC ADPPK names to NONMEM names; review the guess before using it
 mapping <- guess_mapping(names(adppk_corrupted))
 
-# The study type is inferred from the data unless `study_type` is given
 findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
 findings[findings$status == "flag", c("check_id", "severity", "message")]
 

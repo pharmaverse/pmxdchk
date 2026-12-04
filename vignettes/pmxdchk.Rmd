@@ -57,8 +57,8 @@ findings <- run_nmpk_checks(adppk_corrupted, mapping = mapping)
 table(findings$status)
 ```
 
-A check either passes, flags something, or is skipped because the variables it
-needs are absent or a check it depends on could not run. The flagged checks
+A check either passes, flags something, or is skipped because it does not
+apply to this dataset or a check it depends on could not run. The flagged checks
 are the ones to review. `n_flagged` is a count of what `unit` names.
 
 ```{r}
@@ -100,18 +100,20 @@ column is the row number in the dataset that was checked.
 
 ## Study type
 
-Some checks apply only to a kind of study: `ADDL` and `II` are checked in a
-multiple-dose study, `RATE` in an intravenous one. The study type is inferred
-from the data, and the types that were used are returned with the findings.
+Every check runs on every dataset and decides from the data whether it
+applies: the check of `ADDL` and `II` is skipped in a dataset without `ADDL`,
+the infusion check in one without `RATE` or `DUR`. A skipped check says why.
+
+```{r}
+findings$message[findings$check_id == "CORE-DOSE-006"]
+```
+
+The kind of study the data look like is returned with the findings, as a
+description. `infer_study_type()` gives the reasons.
 
 ```{r}
 attr(findings, "study_type")
 ```
-
-Pass `study_type` to decide yourself, for example
-`study_type = c("All", "Single Dose")`. The possible values are `"All"`,
-`"Single Dose"`, `"Multiple Dose"`, `"IV"`, `"Multi-analyte"`, and
-`"Integrated"`.
 
 ## Thresholds
 

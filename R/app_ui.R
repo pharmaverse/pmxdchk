@@ -22,16 +22,15 @@ app_ui <- function(request) {
           fill = FALSE,
           div(
             mod_data_upload_ui("upload"),
-            mod_check_studytype_ui("studytype"),
             bslib::card(
-              bslib::card_header(ui_step(3, "Run checks")),
+              bslib::card_header(ui_step(2, "Run checks")),
               div(
                 class = "d-flex align-items-center gap-3",
                 uiOutput("run_data_ui"),
                 tags$span(
                   class = "text-body-secondary small",
-                  "Runs every check that applies to the confirmed study type ",
-                  "and opens the findings."
+                  "Runs every check and opens the findings. A check that ",
+                  "does not apply to this dataset is skipped."
                 )
               ),
               bslib::accordion(
@@ -61,8 +60,8 @@ app_ui <- function(request) {
           bslib::card_header("What pmxdchk checks"),
           helpText(
             "Every check, the rule it applies, and what to do when it flags. ",
-            "Checks limited to a study type run only when that type is ",
-            "confirmed on the Data tab."
+            "A check is skipped when the variables it needs are absent or ",
+            "carry no value."
           ),
           DT::DTOutput("library", fill = FALSE)
         )
@@ -80,8 +79,8 @@ app_ui <- function(request) {
           tags$p(tags$strong("Workflow:")),
           tags$ol(
             tags$li(
-              "Data: load a CSV or an example, confirm the variable mapping ",
-              "and the inferred study type, then run the checks."
+              "Data: load a CSV or an example, confirm the variable mapping, ",
+              "then run the checks."
             ),
             tags$li(
               "Overview: a first look at the dataset \u2014 counts, all ",

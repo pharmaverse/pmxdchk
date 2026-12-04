@@ -63,7 +63,9 @@ resolve_thresholds <- function(thresholds) {
 #'
 #' Headless entry point and the same path the Shiny app uses. Applies the
 #' variable mapping, orders checks by their prerequisites, evaluates skip
-#' conditions, runs each check, and returns a tidy findings tibble.
+#' conditions, runs each check, and returns a tidy findings tibble. Every
+#' check is run on every dataset; a check that does not apply, for example an
+#' infusion check on a dataset without `RATE`, reports that it was skipped.
 #'
 #' @param data A data frame of a NONMEM-style (NMPK) dataset.
 #' @param mapping Optional named character vector mapping canonical variable
@@ -74,17 +76,15 @@ resolve_thresholds <- function(thresholds) {
 #' @param thresholds A named list of thresholds; see [default_thresholds()].
 #'   Elements not supplied fall back to their defaults. Each must be a single
 #'   non-negative number.
-#' @param study_type Character vector of confirmed study types used to gate
-#'   conditional checks. When `NULL` (the default), the types found by
-#'   [infer_study_type()] are used.
 #'
 #' @return A tibble with one row per check: `check_id`, `title`, `domain`,
 #'   `severity`, `status`, `n_flagged`, `unit` (what `n_flagged` counts, for
 #'   example `"record"` or `"subject"`), `message`. How the checks were run is
-#'   attached as the attributes `"study_type"`, `"thresholds"`, `"mapping"`,
-#'   and `"run_time"`, and the full result of each check (its flagged records,
-#'   subject list, and summary table) as the `"results"` attribute, a list
-#'   named by check ID. [write_check_report()] turns the findings into a
+#'   attached as the attributes `"thresholds"`, `"mapping"`, and `"run_time"`,
+#'   with the study types inferred by [infer_study_type()] as `"study_type"`,
+#'   and the full result of each check (its flagged records, subject list,
+#'   and summary table) as the `"results"` attribute, a list named by check
+#'   ID. [write_check_report()] turns the findings into a
 #'   report.
 #' @export
 #' @examples
@@ -94,25 +94,20 @@ resolve_thresholds <- function(thresholds) {
 #' )
 #' run_nmpk_checks(df)
 run_nmpk_checks <- function(data, mapping = NULL,
-                            thresholds = default_thresholds(),
-                            study_type = NULL) {
+                            thresholds = default_thresholds()) {
   thresholds <- resolve_thresholds(thresholds)
   data <- apply_mapping(data, mapping)
-  if (is.null(study_type)) {
-    inferred <- infer_study_type(data)
-    study_type <- inferred$study_type[inferred$applicable]
-  }
   data[[".rowid"]] <- seq_len(nrow(data))
   specs <- order_checks(check_registry())
 
   results <- list()
   for (spec in specs) {
-    if (!check_applies(spec, study_type)) next
     results[[spec$id]] <- run_one_check(spec, data, results, thresholds)
   }
 
   findings <- results_to_tibble(results)
-  attr(findings, "study_type") <- study_type
+  inferred <- results[["CORE-STUDYTYPE-001"]]$summary_table
+  attr(findings, "study_type") <- inferred$study_type[inferred$applicable]
   attr(findings, "thresholds") <- thresholds
   attr(findings, "mapping") <- mapping
   attr(findings, "run_time") <- Sys.time()
@@ -165,16 +160,6 @@ order_checks <- function(registry) {
   ordered <- character()
   for (id in ids) ordered <- visit(id, ordered)
   registry[ordered]
-}
-
-#' Whether a check applies to the confirmed study type
-#'
-#' @param spec A registry entry.
-#' @param study_type The confirmed study type.
-#' @return `TRUE` if the check should run.
-#' @noRd
-check_applies <- function(spec, study_type) {
-  "All" %in% spec$study_types || any(study_type %in% spec$study_types)
 }
 
 #' Run a single check, handling skip and error states

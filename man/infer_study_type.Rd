@@ -15,8 +15,8 @@ A tibble with columns \code{study_type}, \code{applicable} (logical), \code{reas
 \description{
 Data-driven inference for \code{CORE-STUDYTYPE-001}, following the \emph{Study Type
 Map} sheet of the QC checklist. Operates on a dataset already mapped to
-canonical variable names. The result is informational: the app presents it
-for user confirmation before checks are selected.
+canonical variable names. The result is a description of the dataset; it
+does not decide which checks run.
 }
 \details{
 A dosing variable counts only when it carries a value: \code{ADDL}, \code{II}, \code{SS},

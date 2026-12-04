@@ -4,12 +4,7 @@
 \alias{run_nmpk_checks}
 \title{Run NONMEM dataset quality checks}
 \usage{
-run_nmpk_checks(
-  data,
-  mapping = NULL,
-  thresholds = default_thresholds(),
-  study_type = NULL
-)
+run_nmpk_checks(data, mapping = NULL, thresholds = default_thresholds())
 }
 \arguments{
 \item{data}{A data frame of a NONMEM-style (NMPK) dataset.}
@@ -23,25 +18,24 @@ already carries a canonical name given to another column is kept as
 \item{thresholds}{A named list of thresholds; see \code{\link[=default_thresholds]{default_thresholds()}}.
 Elements not supplied fall back to their defaults. Each must be a single
 non-negative number.}
-
-\item{study_type}{Character vector of confirmed study types used to gate
-conditional checks. When \code{NULL} (the default), the types found by
-\code{\link[=infer_study_type]{infer_study_type()}} are used.}
 }
 \value{
 A tibble with one row per check: \code{check_id}, \code{title}, \code{domain},
 \code{severity}, \code{status}, \code{n_flagged}, \code{unit} (what \code{n_flagged} counts, for
 example \code{"record"} or \code{"subject"}), \code{message}. How the checks were run is
-attached as the attributes \code{"study_type"}, \code{"thresholds"}, \code{"mapping"},
-and \code{"run_time"}, and the full result of each check (its flagged records,
-subject list, and summary table) as the \code{"results"} attribute, a list
-named by check ID. \code{\link[=write_check_report]{write_check_report()}} turns the findings into a
+attached as the attributes \code{"thresholds"}, \code{"mapping"}, and \code{"run_time"},
+with the study types inferred by \code{\link[=infer_study_type]{infer_study_type()}} as \code{"study_type"},
+and the full result of each check (its flagged records, subject list,
+and summary table) as the \code{"results"} attribute, a list named by check
+ID. \code{\link[=write_check_report]{write_check_report()}} turns the findings into a
 report.
 }
 \description{
 Headless entry point and the same path the Shiny app uses. Applies the
 variable mapping, orders checks by their prerequisites, evaluates skip
-conditions, runs each check, and returns a tidy findings tibble.
+conditions, runs each check, and returns a tidy findings tibble. Every
+check is run on every dataset; a check that does not apply, for example an
+infusion check on a dataset without \code{RATE}, reports that it was skipped.
 }
 \examples{
 df <- data.frame(

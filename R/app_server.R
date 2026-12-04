@@ -12,7 +12,6 @@ app_server <- function(input, output, session) {
 
   upload <- mod_data_upload_server("upload")
   data_r <- reactive(upload()$data)
-  study_type <- mod_check_studytype_server("studytype", data_r)
   thresholds <- mod_settings_server("settings")
 
   ready <- reactive(!is.null(upload()))
@@ -44,17 +43,13 @@ app_server <- function(input, output, session) {
       return(invisible())
     }
     res <- withProgress(
-      run_nmpk_checks(
-        data_r(),
-        study_type = study_type(),
-        thresholds = thresholds()
-      ),
+      run_nmpk_checks(data_r(), thresholds = thresholds()),
       message = "Running checks..."
     )
     results_rv(res)
     last_run(list(
       time = Sys.time(),
-      study_type = study_type(),
+      study_type = attr(res, "study_type"),
       thresholds = thresholds()
     ))
     bslib::nav_select("main_nav", "Findings", session = session)
@@ -69,8 +64,7 @@ app_server <- function(input, output, session) {
     if (is.null(lr) || is.null(results_rv())) {
       return(FALSE)
     }
-    !identical(lr$study_type, study_type()) ||
-      !identical(lr$thresholds, thresholds())
+    !identical(lr$thresholds, thresholds())
   })
 
   # One line under the navbar: which dataset is loaded and where the run stands.
@@ -83,7 +77,7 @@ app_server <- function(input, output, session) {
     state <- if (is.null(res)) {
       ui_badge("Checks not run yet")
     } else if (isTRUE(stale())) {
-      ui_badge("Study type or thresholds changed since the last run", "warning")
+      ui_badge("Thresholds changed since the last run", "warning")
     } else {
       ui_badge(
         sprintf(
@@ -147,7 +141,7 @@ app_server <- function(input, output, session) {
     DT::datatable(
       check_catalogue(),
       colnames = c(
-        "Check", "Title", "Domain", "Severity", "Applies to", "Rule",
+        "Check", "Title", "Domain", "Severity", "Needs", "Rule",
         "What to do"
       ),
       filter = "top",
