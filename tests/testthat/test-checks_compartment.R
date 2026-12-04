@@ -17,7 +17,7 @@ test_that("CORE-CMP-002 flags a DVID mapping to multiple analyte labels", {
     ifelse(data$DVID == 1, "Parent", "Metabolite")
   )
   data$PARAM[which(data$DVID == 1)[1]] <- "Other"
-  res <- check_cmp_dvid_analyte(data, default_thresholds())
+  res <- check_cmp_dvid_analyte(mapped(data), default_thresholds())
   expect_equal(res$status, "flag")
 })
 

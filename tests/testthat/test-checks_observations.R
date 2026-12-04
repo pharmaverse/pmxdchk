@@ -50,7 +50,7 @@ test_that("CORE-OBS-002 flags a BLQ record with DV above LLOQ", {
   data$BLQFL <- "N"
   data$ALLOQ <- 1
   data$BLQFL[2] <- "Y" # DV here is 10, above LLOQ 1
-  res <- check_obs_blq_consistency(data, default_thresholds())
+  res <- check_obs_blq_consistency(mapped(data), default_thresholds())
   expect_equal(res$status, "flag")
 })
 
@@ -58,7 +58,7 @@ test_that("CORE-OBS-003 flags a BLQ record in the middle of a profile", {
   data <- make_clean_nmpk()
   data$BLQFL <- "N"
   data$BLQFL[3] <- "Y" # subject 1 middle observation
-  res <- check_obs_blq_middle(data, default_thresholds())
+  res <- check_obs_blq_middle(mapped(data), default_thresholds())
   expect_equal(res$status, "flag")
 })
 

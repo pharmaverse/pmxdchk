@@ -18,8 +18,11 @@ Matches column names against the canonical NONMEM variables and their common
 aliases, including CDISC ADPPK names such as \code{USUBJIDN}, \code{AFRLT}, and
 \code{WTBL}. For each canonical variable, the first alias present in \code{columns}
 (case-insensitive) that is not already taken by an earlier canonical
-variable is used. The app pre-fills its mapping with this guess; review it
-before passing it to \code{\link[=run_nmpk_checks]{run_nmpk_checks()}}.
+variable is used. Besides the NONMEM variables, the mapping covers the
+columns some checks need: \code{BLQ} (below-the-limit or censoring flag), \code{LLOQ},
+\code{EXCL} and \code{EXCLRSN} (exclusion flag and reason), and \code{ANALYTE} (analyte
+name). \code{\link[=run_nmpk_checks]{run_nmpk_checks()}} uses this guess when no mapping is given, and
+the app pre-fills its mapping with it; review it.
 }
 \examples{
 guess_mapping(names(adppk_example))

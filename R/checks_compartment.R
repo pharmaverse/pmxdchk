@@ -49,9 +49,9 @@ check_cmp_dvid_analyte <- function(data, thresholds) {
   if (!"DVID" %in% names(data)) {
     return(result_skip("No DVID variable present."))
   }
-  analyte_col <- detect_col(names(data), "^PARAM$|PARAMCD|ANALYTE")
+  analyte_col <- role_col(data, "ANALYTE")
   if (is.na(analyte_col)) {
-    return(result_skip("No analyte label variable present."))
+    return(result_skip("No analyte name mapped."))
   }
   d <- data.frame(
     DVID = as.character(data$DVID),
@@ -159,8 +159,8 @@ register_compartment_checks <- function() {
     min_vars = "DVID",
     requires = "CORE-OBS-001",
     rule = paste0(
-      "Each DVID must map to exactly one analyte label (PARAM, PARAMCD, ",
-      "or ANALYTE)."
+      "Each DVID must map to exactly one analyte name, the variable ",
+      "mapped to ANALYTE."
     ),
     guidance = paste0(
       "Correct the DVID coding so that one identifier never mixes ",

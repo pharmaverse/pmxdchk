@@ -61,6 +61,17 @@
 * Five cutoffs that were fixed in the code are thresholds:
   `outlier_min_n` (5), `cov_change_frac` (0.5), `rate_dur_tolerance`
   (0.05), `study_median_fold` (2), and `analyte_magnitude_fold` (1000).
+* The columns some checks need are part of the variable mapping, where
+  they were found by name patterns that could not be seen or corrected:
+  `BLQ` (BLQ or censoring flag), `LLOQ`, `EXCL` and `EXCLRSN` (exclusion
+  flag and reason), and `ANALYTE`. `guess_mapping()` proposes them.
+* `run_nmpk_checks()` guesses the mapping when none is given, so a dataset
+  with CDISC ADPPK names can be checked without one; pass `character()` to
+  use the column names exactly as they are.
+* The covariates of a dataset can be stated: new `covariates` argument of
+  `run_nmpk_checks()` with `continuous`, `categorical`, and `time_varying`
+  names. New `guess_covariates()` returns what is assumed otherwise, and the
+  findings and the run information record what was used.
 * `guess_mapping()` is exported: it proposes the mapping from CDISC ADPPK and
   other common column names to the NONMEM names, as the app does.
 * Findings have a `unit` column that states what `n_flagged` counts (records,
@@ -105,6 +116,12 @@
 * The five new thresholds are under "More thresholds" in the settings.
 * Summaries are listed apart from passed checks, and the status line counts
   checks only.
+* The mapping step has a "Flags and labels" group (BLQ flag, LLOQ,
+  exclusion flag and reason, analyte name) and a "Covariates" panel where
+  the guessed continuous, categorical, and time-varying covariates can be
+  corrected.
+* A column that carries a NONMEM name but is mapped to "(none)" is no
+  longer read as that variable.
 * Checks do not run while a threshold is empty or negative.
 * Running the checks again keeps the decision on every finding that did not
   change and the comment on every finding still to review; it cleared all of

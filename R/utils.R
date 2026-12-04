@@ -32,6 +32,16 @@ detect_col <- function(cols, pattern) {
   if (length(hit) == 0) NA_character_ else hit[1]
 }
 
+#' The column holding a mapped variable
+#'
+#' @param data A mapped NMPK dataset.
+#' @param variable A canonical variable name, for example `"BLQ"`.
+#' @return `variable` when the dataset has it, otherwise `NA_character_`.
+#' @noRd
+role_col <- function(data, variable) {
+  if (variable %in% names(data)) variable else NA_character_
+}
+
 #' Whether a vector indicates a positive flag
 #'
 #' Treats numeric 1 and the strings "Y"/"1"/"TRUE" (any case) as positive.
@@ -153,7 +163,50 @@ obs_group <- function(data) {
   trimws(grp)
 }
 
-#' Continuous covariates available in a dataset
+#' Guess the covariates of a dataset
+#'
+#' Proposes which columns are covariates, from their names and values. Used
+#' when [run_nmpk_checks()] is not told; the app shows the guess for
+#' confirmation.
+#'
+#' * `continuous`: `AGE`, `WT`, `BMI`, and numeric columns named like common
+#'   covariates (height, BSA, renal and hepatic laboratory values, with or
+#'   without a `BL` suffix).
+#' * `categorical`: `SEX`, `RACE`, `ETHNIC`, `COUNTRY`.
+#' * `time_varying`: the continuous covariates, other than those with a `BL`
+#'   suffix, that take more than one value in at least half of the subjects.
+#'   A covariate that varies in only a few subjects is treated as fixed, so
+#'   that those subjects are reported as inconsistent.
+#'
+#' @param data A data frame with canonical variable names, see
+#'   [guess_mapping()].
+#' @return A list of three character vectors of column names: `continuous`,
+#'   `categorical`, and `time_varying`.
+#' @export
+#' @examples
+#' guess_covariates(adppk_example)
+guess_covariates <- function(data) {
+  list(
+    continuous = continuous_covariates(data),
+    categorical = intersect(
+      c("SEX", "RACE", "ETHNIC", "COUNTRY"), names(data)
+    ),
+    time_varying = time_varying_covariates(data)
+  )
+}
+
+#' The covariates of a dataset
+#'
+#' @param data A mapped NMPK dataset.
+#' @return The covariates settled when the dataset was prepared, see
+#'   `prepare_dataset()`; for a data frame that was not prepared, the guess of
+#'   [guess_covariates()].
+#' @noRd
+covariates <- function(data) {
+  attr(data, "covariates") %||% guess_covariates(data)
+}
+
+#' Continuous covariates named like common ones
 #'
 #' The canonical `AGE`, `WT`, `BMI` plus numeric columns named like common
 #' baseline covariates (height, BSA, renal and hepatic labs, with or without a

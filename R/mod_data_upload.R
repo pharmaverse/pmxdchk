@@ -29,6 +29,7 @@ mod_data_upload_ui <- function(id) {
       ),
       uiOutput(ns("map_status")),
       uiOutput(ns("map_panel")),
+      uiOutput(ns("cov_panel")),
       uiOutput(ns("confirm_ui"))
     )
   )
@@ -261,7 +262,7 @@ mod_data_upload_server <- function(id) {
         )
       } else if (!is.null(confirmed())) {
         ui_notice(
-          "Mapping confirmed. Continue with the study type below.", "success"
+          "Mapping confirmed. Run the checks below.", "success"
         )
       } else {
         ui_notice(
@@ -310,7 +311,8 @@ mod_data_upload_server <- function(id) {
       "Dosing" = c("CMT", "RATE", "DUR", "II", "ADDL", "SS", "DVID", "ROUTE"),
       "Occasion / period" = c("OCC", "DOSNO", "PERIOD"),
       "Study and subject" = c("STUDYID", "USUBJID"),
-      "Covariates" = c("AGE", "WT", "BMI", "SEX", "RACE")
+      "Flags and labels" = c("BLQ", "LLOQ", "EXCL", "EXCLRSN", "ANALYTE"),
+      "Standard covariates" = c("AGE", "WT", "BMI", "SEX", "RACE")
     )
 
     output$map_panel <- renderUI({
@@ -345,10 +347,68 @@ mod_data_upload_server <- function(id) {
       )
     })
 
+    # A column that carries a canonical name but was mapped to nothing must not
+    # be read as that variable.
+    ignored <- reactive({
+      canon <- names(nmpk_var_dictionary())
+      setdiff(intersect(canon, names(raw())), names(current_mapping()))
+    })
+    mapped <- reactive(apply_mapping(raw(), current_mapping(), ignored()))
+    cov_guess <- reactive(guess_covariates(mapped()))
+    cov_types <- c(
+      continuous = "Continuous", categorical = "Categorical",
+      time_varying = "Time-varying (among the continuous)"
+    )
+
+    output$cov_panel <- renderUI({
+      req(raw())
+      guess <- cov_guess()
+      standard <- c("AGE", "WT", "BMI", "SEX", "RACE")
+      other <- setdiff(names(nmpk_var_dictionary()), standard)
+      choices <- setdiff(names(mapped()), other)
+      inputs <- lapply(names(cov_types), function(type) {
+        selectizeInput(
+          ns(paste0("cov_", type)), cov_types[[type]],
+          choices = choices, selected = guess[[type]], multiple = TRUE,
+          width = "100%", options = list(dropdownParent = "body")
+        )
+      })
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          sprintf(
+            "Covariates (%d continuous, %d categorical, %d time-varying)",
+            length(guess$continuous), length(guess$categorical),
+            length(guess$time_varying)
+          ),
+          helpText(
+            "Guessed from the column names and values. The covariate checks ",
+            "look at these columns only; add the ones that are missing."
+          ),
+          inputs,
+          value = "covariates"
+        )
+      )
+    })
+
+    # The inputs once they exist (an emptied one is NULL), the guess before.
+    current_covariates <- reactive({
+      guess <- cov_guess()
+      shown <- paste0("cov_", names(cov_types)) %in% names(input)
+      if (!all(shown)) {
+        return(guess)
+      }
+      lapply(stats::setNames(nm = names(cov_types)), function(type) {
+        intersect(input[[paste0("cov_", type)]], names(mapped()))
+      })
+    })
+
     observeEvent(input$confirm, {
       req(mapping_ok())
-      mapping <- current_mapping()
-      confirmed(prepare_dataset(raw(), mapping, loaded()$name))
+      confirmed(prepare_dataset(
+        raw(), current_mapping(), loaded()$name,
+        covariates = current_covariates(), ignore = ignored()
+      ))
     })
 
     reactive(confirmed())

@@ -126,8 +126,8 @@ export_finding_tables <- function(findings) {
 #' @param findings The findings of [run_nmpk_checks()].
 #' @return A tibble with columns `item` and `value`: the dataset, the time of
 #'   the run, the package version, the inferred study type, the number of
-#'   checks, the thresholds, and the variable mapping. An item that is not
-#'   known is left out.
+#'   checks, the thresholds, the variable mapping, and the covariates. An
+#'   item that is not known is left out.
 #' @noRd
 export_run_info <- function(findings) {
   dataset <- attr(findings, "dataset")
@@ -151,7 +151,10 @@ export_run_info <- function(findings) {
     "checks run" = sum(findings$kind == "check"),
     "checks to review" = sum(findings$status %in% c("flag", "error")),
     prefixed(attr(findings, "thresholds"), "threshold:"),
-    prefixed(dataset$mapping, "mapping:")
+    prefixed(dataset$mapping, "mapping:"),
+    prefixed(
+      lapply(dataset$covariates, paste, collapse = ", "), "covariates:"
+    )
   )
   tibble::tibble(item = names(info), value = unname(info))
 }

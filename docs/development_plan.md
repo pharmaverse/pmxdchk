@@ -37,6 +37,12 @@ these points:
 - **Summaries are not checks.** The study type, the record counts, the
   imputation flags, and the list of flagged subjects describe the dataset and
   never flag; they have the status `info` and are counted apart.
+- **The mapping covers every column a check reads by role**: besides the
+  NONMEM variables, the BLQ flag, the LLOQ, the exclusion flag and reason,
+  and the analyte name. The covariates are a stated part of the dataset
+  (`continuous`, `categorical`, `time_varying`), guessed when not given.
+  Nothing a check depends on is found by a name pattern the user cannot see
+  (§6).
 - **The dataset is prepared once** (`prepare_dataset()`) and travels with the
   findings, and a check result states its subjects, the columns the check
   added, and whether a profile helps (§5).

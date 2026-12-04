@@ -108,7 +108,7 @@ mod_overview_server <- function(id, data_r) {
       req(data_r())
       d <- data_r()
       obs <- evid() == 0 & !is.na(evid())
-      flag_col <- detect_col(names(d), "^BLQ|^CENS$")
+      flag_col <- role_col(d, "BLQ")
       if (is.na(flag_col) || sum(obs) == 0) {
         return("n/a")
       }

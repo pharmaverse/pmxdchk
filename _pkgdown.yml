@@ -20,6 +20,7 @@ reference:
     contents:
       - run_nmpk_checks
       - guess_mapping
+      - guess_covariates
       - infer_study_type
       - default_thresholds
       - check_catalogue

@@ -39,24 +39,32 @@ n_unparsable <- function(x) {
 #'
 #' Done once, before any check, plot, or export: the variable mapping is
 #' applied, the variables in `numeric_variables()` are converted to numbers,
-#' and every record gets its row number in `.rowid`. Checks, plots, and
-#' exports all work from the result.
+#' every record gets its row number in `.rowid`, and the covariates are
+#' settled. Checks, plots, and exports all work from the result.
 #'
 #' @param data A data frame, or a dataset that is already prepared.
-#' @param mapping Optional named character vector mapping canonical variable
-#'   names to column names.
+#' @param mapping Named character vector mapping canonical variable names to
+#'   column names; `NULL` to guess it, `character()` for none.
 #' @param name Optional name of the dataset, for reports and exports.
+#' @param covariates Optional list with `continuous`, `categorical`, and
+#'   `time_varying` covariate names; `NULL` to guess them.
+#' @param ignore Canonical names used by columns that must not be read as
+#'   that variable, see `apply_mapping()`.
 #' @return A `pmxdchk_dataset`: a list with `data` (the prepared tibble), `raw`
-#'   (the dataset as it was given), `mapping`, `name`, and `unparsable` (a
-#'   named integer vector: per variable expected to be numeric, the number of
-#'   values that are not).
+#'   (the dataset as it was given), `mapping`, `covariates`, `name`, and
+#'   `unparsable` (a named integer vector: per variable expected to be
+#'   numeric, the number of values that are not).
 #' @noRd
-prepare_dataset <- function(data, mapping = NULL, name = NULL) {
+prepare_dataset <- function(data, mapping = NULL, name = NULL,
+                            covariates = NULL, ignore = character()) {
   if (inherits(data, "pmxdchk_dataset")) {
     return(data)
   }
   raw <- tibble::as_tibble(data)
-  prepared <- apply_mapping(raw, mapping)
+  if (is.null(mapping)) {
+    mapping <- guess_mapping(names(raw))
+  }
+  prepared <- apply_mapping(raw, mapping, ignore)
   expected <- intersect(
     c("ID", numeric_variables(), "CMT", "DVID"), names(prepared)
   )
@@ -65,10 +73,24 @@ prepare_dataset <- function(data, mapping = NULL, name = NULL) {
     prepared[[variable]] <- to_number(prepared[[variable]])
   }
   prepared[[".rowid"]] <- seq_len(nrow(prepared))
+  guessed <- guess_covariates(prepared)
+  covariates <- lapply(
+    stats::setNames(nm = names(guessed)),
+    function(type) {
+      if (is.null(covariates)) {
+        return(guessed[[type]])
+      }
+      as.character(intersect(covariates[[type]], names(prepared)))
+    }
+  )
+  covariates$time_varying <- intersect(
+    covariates$time_varying, covariates$continuous
+  )
+  attr(prepared, "covariates") <- covariates
   structure(
     list(
-      data = prepared, raw = raw, mapping = mapping, name = name,
-      unparsable = unparsable[unparsable > 0]
+      data = prepared, raw = raw, mapping = mapping, covariates = covariates,
+      name = name, unparsable = unparsable[unparsable > 0]
     ),
     class = "pmxdchk_dataset"
   )

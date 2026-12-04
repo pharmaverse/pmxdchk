@@ -167,14 +167,14 @@ check_obs_outliers <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_blq_consistency <- function(data, thresholds) {
-  flag_col <- detect_col(names(data), "^BLQ|^CENS$")
+  flag_col <- role_col(data, "BLQ")
   if (is.na(flag_col)) {
     return(result_skip(
-      "No BLQ/CENS variable present; covered by MDV/DV checks."
+      "No BLQ or censoring flag mapped; covered by MDV/DV checks."
     ))
   }
   is_blq <- is_positive_flag(data[[flag_col]])
-  lloq_col <- detect_col(names(data), "LLOQ")
+  lloq_col <- role_col(data, "LLOQ")
   if (is.na(lloq_col)) {
     return(result_pass(
       paste0(sum(is_blq), " BLQ record(s); no LLOQ variable to cross-check.")
@@ -217,9 +217,9 @@ check_obs_blq_consistency <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_blq_middle <- function(data, thresholds) {
-  flag_col <- detect_col(names(data), "^BLQ|^CENS$")
+  flag_col <- role_col(data, "BLQ")
   if (is.na(flag_col)) {
-    return(result_skip("No BLQ/CENS variable present."))
+    return(result_skip("No BLQ or censoring flag mapped."))
   }
   time <- data$TIME
   evid <- if ("EVID" %in% names(data)) {
@@ -377,10 +377,11 @@ register_observations_checks <- function() {
     min_vars = c("DV", "MDV"),
     requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
-      "BLQ or CENS marks a record as below the limit of quantification ",
-      "(CENS is the censoring indicator used by likelihood-based BLQ ",
-      "methods such as M3). Flags marked records whose DV is above LLOQ, ",
-      "and unmarked observations with MDV = 0 whose DV is below LLOQ."
+      "The variable mapped to BLQ marks a record as below the limit of ",
+      "quantification; it can be a BLQ flag or CENS, the censoring ",
+      "indicator used by likelihood-based BLQ methods such as M3. Flags ",
+      "marked records whose DV is above LLOQ, and unmarked observations ",
+      "with MDV = 0 whose DV is below LLOQ."
     ),
     guidance = paste0(
       "Correct the BLQ flag, DV, or LLOQ so they agree with the ",

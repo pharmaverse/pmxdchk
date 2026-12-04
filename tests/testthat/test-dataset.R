@@ -47,3 +47,71 @@ test_that("is_dose and is_obs treat a missing EVID as neither", {
   expect_equal(is_dose(evid), c(FALSE, TRUE, FALSE, FALSE, TRUE, FALSE))
   expect_equal(is_obs(evid), c(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE))
 })
+
+test_that("the mapping is guessed unless it is given", {
+  raw <- make_clean_nmpk()
+  names(raw)[names(raw) == "TIME"] <- "AFRLT"
+  raw$BLQFL <- "N"
+  raw$ALLOQ <- 1
+
+  guessed <- prepare_dataset(raw)
+  expect_equal(guessed$mapping[c("TIME", "BLQ", "LLOQ")],
+    c(TIME = "AFRLT", BLQ = "BLQFL", LLOQ = "ALLOQ")
+  )
+  expect_true(all(c("TIME", "BLQ", "LLOQ") %in% names(guessed$data)))
+
+  as_is <- prepare_dataset(raw, mapping = character())
+  expect_false("TIME" %in% names(as_is$data))
+  expect_length(as_is$mapping, 0)
+})
+
+test_that("a column whose canonical name must not be used is set aside", {
+  raw <- make_clean_nmpk()
+  raw$RATE <- -99 # not an infusion rate
+  dataset <- prepare_dataset(raw, c(ID = "ID", TIME = "TIME"), ignore = "RATE")
+  expect_false("RATE" %in% names(dataset$data))
+  expect_equal(dataset$data$RATE_original, raw$RATE)
+})
+
+test_that("covariates are guessed, or taken as stated", {
+  data <- make_multidose_nmpk()
+  data$SITE <- data$ID %% 2
+  data$HR <- 60 + data$TIME # varies within every subject
+
+  guessed <- prepare_dataset(data)$covariates
+  expect_equal(guessed$continuous, c("AGE", "WT"))
+  expect_equal(guessed$categorical, "SEX")
+  expect_equal(guessed$time_varying, character())
+
+  stated <- prepare_dataset(
+    data,
+    covariates = list(
+      continuous = c("AGE", "HR", "NOT_THERE"),
+      categorical = c("SEX", "SITE"), time_varying = c("HR", "SEX")
+    )
+  )
+  expect_equal(stated$covariates$continuous, c("AGE", "HR"))
+  expect_equal(stated$covariates$categorical, c("SEX", "SITE"))
+  expect_equal(stated$covariates$time_varying, "HR")
+  expect_equal(covariates(stated$data), stated$covariates)
+})
+
+test_that("stated covariates decide what the covariate checks look at", {
+  data <- make_multidose_nmpk()
+  data$SITE <- data$ID %% 2
+  data$SITE[data$ID == 1][2] <- 9 # inconsistent within subject 1
+  data$WT[data$ID == 2] <- NA
+
+  guessed <- run_nmpk_checks(data)
+  status <- stats::setNames(guessed$status, guessed$check_id)
+  expect_equal(status[["CORE-COV-001"]], "pass") # SITE is not looked at
+  expect_equal(status[["CORE-STRUCT-006"]], "flag") # WT is missing
+
+  stated <- run_nmpk_checks(
+    data,
+    covariates = list(continuous = "AGE", categorical = c("SEX", "SITE"))
+  )
+  status <- stats::setNames(stated$status, stated$check_id)
+  expect_equal(status[["CORE-COV-001"]], "flag")
+  expect_equal(status[["CORE-STRUCT-006"]], "pass") # WT is not a covariate
+})

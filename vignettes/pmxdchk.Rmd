@@ -44,9 +44,14 @@ mapping <- guess_mapping(names(adppk_corrupted))
 mapping
 ```
 
+Besides the NONMEM variables, the mapping names the columns some checks
+need: the BLQ flag (`BLQ`), the limit of quantification (`LLOQ`), the
+exclusion flag and its reason (`EXCL`, `EXCLRSN`), and the analyte name
+(`ANALYTE`). A check that needs a column that is not mapped is skipped.
+
 Review the guess before using it. It is a named character vector, so a wrong
 entry is corrected by assignment, for example `mapping["TIME"] <- "APRLT"`.
-A dataset that already uses the NONMEM names needs no mapping.
+`run_nmpk_checks()` makes the same guess when no mapping is given.
 
 ## Run the checks
 
@@ -115,6 +120,31 @@ description. `infer_study_type()` gives the reasons.
 
 ```{r}
 attr(findings, "study_type")
+```
+
+## Covariates
+
+The covariate checks look at the columns that are covariates. These are
+guessed from the column names and values, and returned with the findings.
+
+```{r}
+attr(findings, "dataset")$covariates
+```
+
+A covariate that the guess does not know by name is left out, and a
+time-varying one is recognised only when it changes in at least half of the
+subjects. State them yourself where the guess is wrong:
+
+```{r, eval = FALSE}
+run_nmpk_checks(
+  adppk_corrupted,
+  mapping = mapping,
+  covariates = list(
+    continuous = c("AGE", "WT", "HTBL", "CRCLBL"),
+    categorical = c("SEX", "RACE", "COHORT"),
+    time_varying = character()
+  )
+)
 ```
 
 ## Thresholds

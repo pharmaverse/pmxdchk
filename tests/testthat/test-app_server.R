@@ -97,3 +97,28 @@ test_that("the settings return every threshold, percentages as fractions", {
     expect_equal(session$returned()$outlier_nmad, 5)
   })
 })
+
+test_that("the upload module takes the covariates and unmapped columns", {
+  guess <- guess_mapping(names(pmxdchk::adppk_example))
+  shiny::testServer(mod_data_upload_server, {
+    session$setInputs(example_clean = 1)
+    for (variable in names(guess)) {
+      do.call(
+        session$setInputs,
+        stats::setNames(list(guess[[variable]]), paste0("map_", variable))
+      )
+    }
+    # II is a column of the file, but is mapped to nothing.
+    session$setInputs(map_II = "")
+    session$setInputs(
+      cov_continuous = c("AGE", "WT", "HTBL"), cov_categorical = "SEX",
+      cov_time_varying = character()
+    )
+    session$setInputs(confirm = 1)
+    dataset <- confirmed()
+    expect_false("II" %in% names(dataset$data))
+    expect_true("II_original" %in% names(dataset$data))
+    expect_equal(dataset$covariates$continuous, c("AGE", "WT", "HTBL"))
+    expect_equal(dataset$covariates$categorical, "SEX")
+  })
+})

@@ -128,7 +128,7 @@ check_int_numeric <- function(data, thresholds) {
   if (length(unique(data$STUDYID)) < 2) {
     return(result_skip("Only one study present."))
   }
-  covs <- continuous_covariates(data)
+  covs <- covariates(data)$continuous
   nums <- c(covs, intersect("AMT", names(data)))
   if (length(nums) == 0) {
     return(result_skip("No numeric variables to compare across studies."))

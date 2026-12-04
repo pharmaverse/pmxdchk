@@ -19,7 +19,7 @@ test_that("run_nmpk_checks records how the checks were run", {
     make_clean_nmpk(), thresholds = list(outlier_nmad = 4)
   )
   expect_equal(attr(findings, "thresholds")$outlier_nmad, 4)
-  expect_null(attr(findings, "dataset")$mapping)
+  expect_equal(attr(findings, "dataset")$mapping[["TIME"]], "TIME")
   expect_s3_class(attr(findings, "run_time"), "POSIXct")
 })
 
