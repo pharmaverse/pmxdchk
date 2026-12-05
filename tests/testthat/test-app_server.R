@@ -35,6 +35,16 @@ test_that("the app does not run checks with an empty threshold", {
   })
 })
 
+test_that("the app does not run checks with a threshold below its minimum", {
+  shiny::testServer(app_server, {
+    session$setInputs(`upload-example_clean` = 1)
+    session$setInputs(`upload-confirm` = 1)
+    session$setInputs(`settings-outlier_nmad` = 0)
+    session$setInputs(run_data = 1)
+    expect_null(results_rv())
+  })
+})
+
 test_that("the data preview filter searches the whole dataset", {
   ids <- pmxdchk::adppk_example$USUBJID
   target <- ids[length(ids)]
@@ -188,7 +198,7 @@ test_that("the findings open on the first one to review", {
       session$setInputs(show = "all")
       selected("CORE-STRUCT-001")
       session$setInputs(show = "review")
-      expect_null(selected())
+      expect_equal(selected(), "CORE-DOSE-001")
 
       results(run_nmpk_checks(make_clean_nmpk()))
       session$flushReact()

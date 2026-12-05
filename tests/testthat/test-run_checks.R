@@ -92,6 +92,10 @@ test_that("run_nmpk_checks rejects unknown and invalid thresholds", {
     run_nmpk_checks(data, thresholds = list(min_quantifiable_n = -1)),
     "min_quantifiable_n"
   )
+  expect_error(
+    run_nmpk_checks(data, thresholds = list(outlier_nmad = 0)),
+    "outlier_nmad (at least 1)", fixed = TRUE
+  )
   expect_error(run_nmpk_checks(data, thresholds = list(3)), "named")
 })
 

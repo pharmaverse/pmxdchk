@@ -5,9 +5,9 @@
 #' of the app are built from this list.
 #'
 #' @return A list with one element per threshold: `name`, `default`, `label`,
-#'   `help`, `min` and `step` of the input, `percent` (whether the app shows
-#'   the fraction as a percentage), and `advanced` (whether the app shows it
-#'   only on request).
+#'   `help`, `min` (the smallest value accepted), `step` of the input,
+#'   `percent` (whether the app shows the fraction as a percentage), and
+#'   `advanced` (whether the app shows it only on request).
 #' @noRd
 threshold_specs <- function() {
   spec <- function(name, default, label, help, min = 0, step = 1,
@@ -125,14 +125,29 @@ default_thresholds <- function() {
   )
 }
 
-#' Thresholds that are not a single non-negative number
+#' The smallest value accepted for each threshold
 #'
-#' @param thresholds A named list of thresholds.
+#' @return A named numeric vector.
+#' @noRd
+threshold_minimums <- function() {
+  specs <- threshold_specs()
+  stats::setNames(
+    vapply(specs, function(s) s$min, numeric(1)),
+    vapply(specs, function(s) s$name, character(1))
+  )
+}
+
+#' Thresholds that are not a single number at or above their minimum
+#'
+#' @param thresholds A named list of thresholds, each named in
+#'   `threshold_specs()`.
 #' @return The names of the invalid elements.
 #' @noRd
 invalid_thresholds <- function(thresholds) {
-  ok <- vapply(thresholds, function(x) {
-    is.numeric(x) && length(x) == 1 && is.finite(x) && x >= 0
+  minimums <- threshold_minimums()
+  ok <- vapply(names(thresholds), function(name) {
+    x <- thresholds[[name]]
+    is.numeric(x) && length(x) == 1 && is.finite(x) && x >= minimums[[name]]
   }, logical(1))
   names(thresholds)[!ok]
 }
@@ -159,8 +174,12 @@ resolve_thresholds <- function(thresholds) {
   bad <- invalid_thresholds(defaults)
   if (length(bad) > 0) {
     rlang::abort(paste0(
-      "Threshold(s) must be a single non-negative number: ",
-      paste(bad, collapse = ", "), "."
+      "Threshold(s) must be a single number at or above the minimum: ",
+      paste0(
+        bad, " (at least ", threshold_minimums()[bad], ")",
+        collapse = ", "
+      ),
+      "."
     ))
   }
   defaults
@@ -189,7 +208,9 @@ resolve_thresholds <- function(thresholds) {
 #'   design). When `NULL`, they are guessed with [guess_covariates()].
 #' @param thresholds A named list of thresholds; see [default_thresholds()].
 #'   Elements not supplied fall back to their defaults. Each must be a single
-#'   non-negative number.
+#'   number of at least 0; at least 1 for `outlier_nmad`,
+#'   `min_quantifiable_n`, `study_median_fold`, and `analyte_magnitude_fold`,
+#'   0.5 for `outlier_iqr_k`, and 3 for `outlier_min_n`.
 #'
 #' @return A tibble with one row per check or summary: `check_id`, `title`,
 #'   `domain`, `kind` (`"check"`, or `"summary"` for an entry that describes

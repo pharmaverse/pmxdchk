@@ -275,6 +275,17 @@ findings_list <- function(df, states) {
 mod_findings_ui <- function(id) {
   ns <- NS(id)
   tagList(
+    # Scrolls the list of findings, not the page, to the row asked for.
+    tags$script(HTML(
+      "Shiny.addCustomMessageHandler('pmxdchk-show-row', function(x) {
+        var row = document.querySelectorAll('#' + x.id + ' tbody tr')[x.row];
+        var box = row && row.closest('.dataTables_scrollBody');
+        if (!box) return;
+        var r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+        if (r.top < b.top) box.scrollTop -= b.top - r.top;
+        if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+      });"
+    )),
     uiOutput(ns("notice")),
     conditionalPanel(
       "output.has_results", ns = ns,
@@ -510,10 +521,12 @@ mod_findings_server <- function(id, results_r) {
       )
     }, ignoreInit = TRUE)
 
-    # A finding that is no longer listed is not shown either.
+    # A finding that is no longer listed is not shown either: the first one
+    # to review takes its place.
     observeEvent(listed(), {
       if (!is.null(selected()) && !selected() %in% listed()$check_id) {
-        selected(NULL)
+        review <- listed()$check_id[listed()$status %in% c("flag", "error")]
+        selected(if (length(review) > 0) review[1])
       }
     })
 
@@ -525,6 +538,9 @@ mod_findings_server <- function(id, results_r) {
       i <- match(selected(), listed()$check_id)
       if (!is.na(i) && i < nrow(listed())) {
         DT::selectRows(proxy, i + 1)
+        session$sendCustomMessage(
+          "pmxdchk-show-row", list(id = session$ns("table"), row = i)
+        )
       }
     })
 

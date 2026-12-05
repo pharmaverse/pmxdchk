@@ -28,13 +28,23 @@ app_server <- function(input, output, session) {
       )
       return(invisible())
     }
-    if (length(invalid_thresholds(thresholds())) > 0) {
+    bad <- invalid_thresholds(thresholds())
+    if (length(bad) > 0) {
+      specs <- threshold_specs()
+      specs <- specs[vapply(specs, function(s) s$name %in% bad, logical(1))]
       showNotification(
-        paste(
-          "Enter a non-negative number for every threshold on the Data tab",
-          "before running the checks."
+        paste0(
+          "The checks were not run. Thresholds on the Data tab need a number ",
+          "at or above their minimum: ",
+          paste(
+            vapply(specs, function(s) {
+              sprintf("%s (at least %s)", s$label, s$min)
+            }, character(1)),
+            collapse = "; "
+          ),
+          "."
         ),
-        type = "error"
+        type = "error", duration = 10
       )
       return(invisible())
     }
@@ -48,7 +58,12 @@ app_server <- function(input, output, session) {
   observeEvent(input$run, do_run())
   observeEvent(input$run_data, do_run())
 
-  output$run_data_ui <- renderUI(run_button("run_data", ready()))
+  output$run_data_ui <- renderUI({
+    run_button(
+      "run_data", ready(),
+      if (is.null(results_rv())) "Run checks" else "Re-run checks"
+    )
+  })
 
   stale <- reactive({
     res <- results_rv()
@@ -122,8 +137,10 @@ app_server <- function(input, output, session) {
   })
 
   output$library <- DT::renderDT({
+    catalogue <- check_catalogue()
+    catalogue$severity[catalogue$kind == "summary"] <- ""
     DT::datatable(
-      check_catalogue(),
+      catalogue,
       colnames = c(
         "Check", "Title", "Domain", "Kind", "Severity", "Needs", "Rule",
         "What to do"

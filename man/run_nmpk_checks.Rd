@@ -24,7 +24,9 @@ canonical name given to another column is kept as \verb{<name>_original}.}
 
 \item{thresholds}{A named list of thresholds; see \code{\link[=default_thresholds]{default_thresholds()}}.
 Elements not supplied fall back to their defaults. Each must be a single
-non-negative number.}
+number of at least 0; at least 1 for \code{outlier_nmad},
+\code{min_quantifiable_n}, \code{study_median_fold}, and \code{analyte_magnitude_fold},
+0.5 for \code{outlier_iqr_k}, and 3 for \code{outlier_min_n}.}
 
 \item{dataset}{Optional name of the dataset, shown in reports and exports.
 By default the name of the object passed as \code{data}.}

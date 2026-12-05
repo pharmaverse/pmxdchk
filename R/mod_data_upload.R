@@ -262,7 +262,10 @@ mod_data_upload_server <- function(id) {
         tags$strong(loaded()$name),
         tags$span(
           class = "text-body-secondary me-2",
-          sprintf("%d rows \u00b7 %d columns", nrow(raw()), ncol(raw()))
+          sprintf(
+            "%s rows \u00b7 %d columns",
+            format(nrow(raw()), big.mark = ","), ncol(raw())
+          )
         ),
         ui_badge(
           paste0("core variables ", n_core, "/", length(core_vars)),
