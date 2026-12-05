@@ -34,6 +34,13 @@ writeLines(c(
   "library(purrr)",
   "library(tibble)",
   "library(rlang)",
+  # Chromium does not hand a link with a download attribute to the service
+  # worker that serves the file, so the download fails (Chromium issue 468227).
+  "downloadButton <- function(...) {",
+  "  tag <- shiny::downloadButton(...)",
+  "  tag$attribs$download <- NULL",
+  "  tag",
+  "}",
   "for (f in list.files('src', full.names = TRUE)) source(f, local = TRUE)",
   "for (f in list.files('.', '\\\\.rda$')) load(f, envir = environment())",
   "register_builtin_checks()",
