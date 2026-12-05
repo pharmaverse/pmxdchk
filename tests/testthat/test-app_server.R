@@ -206,3 +206,36 @@ test_that("the findings open on the first one to review", {
     }
   )
 })
+
+test_that("a finding offers its subjects where choosing one shows something", {
+  data <- make_multidose_nmpk()
+  data$AMT[data$EVID == 1 & data$ID == 1] <- 0
+  data$AGE[data$ID == 2] <- 900
+  results <- shiny::reactiveVal(NULL)
+  shiny::testServer(
+    mod_findings_server,
+    args = list(results_r = results),
+    {
+      results(run_nmpk_checks(data))
+      session$flushReact()
+      # One subject and a profile: nothing to step through.
+      selected("CORE-DOSE-001")
+      session$flushReact()
+      expect_match(output$detail_body$html, "Affected subject", fixed = TRUE)
+      expect_no_match(output$detail_body$html, "prev_subject", fixed = TRUE)
+      # One subject and no profile: nothing to choose.
+      selected("CORE-COV-005")
+      session$flushReact()
+      expect_no_match(output$detail_body$html, "Affected subject", fixed = TRUE)
+
+      data$AGE[data$ID == 3] <- 950
+      results(run_nmpk_checks(data))
+      session$flushReact()
+      selected("CORE-COV-005")
+      session$setInputs(subject = "3")
+      expect_match(output$detail_body$html, "prev_subject", fixed = TRUE)
+      expect_match(output$subject_rows, "950", fixed = TRUE)
+      expect_no_match(output$subject_rows, "900", fixed = TRUE)
+    }
+  )
+})

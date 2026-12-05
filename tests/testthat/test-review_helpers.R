@@ -15,6 +15,18 @@ test_that("plot_subject_profile returns NULL without observations", {
   expect_null(plot_subject_profile(sub[sub$EVID == 1, ], 1))
 })
 
+test_that("plot_subject_profile draws a flagged dose record in red", {
+  sub <- add_review_columns(make_clean_nmpk())
+  sub <- sub[sub$ID == 1, ]
+  sub$flagged <- sub$EVID == 1
+  plot <- plot_subject_profile(sub, 1)
+  red_dose <- vapply(plot$layers, function(layer) {
+    inherits(layer$geom, "GeomVline") && nrow(layer$data) > 0 &&
+      identical(layer$aes_params$colour, "#dc2626")
+  }, logical(1))
+  expect_equal(sum(red_dose), 1)
+})
+
 test_that("plot_population_profile handles each time axis and colouring", {
   data <- make_multidose_nmpk()
   expect_s3_class(plot_population_profile(data), "ggplot")
