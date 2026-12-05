@@ -45,6 +45,7 @@ writeLines(c(
   "for (f in list.files('.', '\\\\.rda$')) load(f, envir = environment())",
   "register_builtin_checks()",
   "golem_add_external_resources <- function() NULL",
+  "raise_upload_limit()",
   "ui <- function(request) {",
   "  tagList(",
   "    div(",

@@ -63,5 +63,6 @@ findings <- run_nmpk_checks(
   mapping = guess_mapping(names(adppk_corrupted))
 )
 file <- tempfile(fileext = ".html")
-write_check_report(findings, file)
+# Without the plots, which take a few seconds to draw.
+write_check_report(findings, file, plots = FALSE)
 }

@@ -36,7 +36,8 @@
 #'   mapping = guess_mapping(names(adppk_corrupted))
 #' )
 #' file <- tempfile(fileext = ".html")
-#' write_check_report(findings, file)
+#' # Without the plots, which take a few seconds to draw.
+#' write_check_report(findings, file, plots = FALSE)
 write_check_report <- function(findings, file,
                                title = "Dataset check report",
                                detail = c("review", "all"),

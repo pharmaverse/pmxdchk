@@ -195,6 +195,8 @@
   subject, as in the report.
 * Very small numbers in the tables are written like 1.0556e-5 instead of
   0.000010556.
+* `run_app()` raises the upload size limit while the app runs and unsets it
+  when the app stops; the option stayed set for the rest of the session.
 
 ## Documentation
 

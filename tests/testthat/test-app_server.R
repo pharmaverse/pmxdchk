@@ -10,16 +10,25 @@ test_that("confirming a mapping onto an existing column name does not fail", {
   })
 })
 
-test_that("the app raises the upload size limit unless one is set", {
+test_that("the upload size limit is raised while the app runs", {
   old <- options(shiny.maxRequestSize = NULL)
   on.exit(options(old))
-  shiny::testServer(app_server, {
-    expect_gte(getOption("shiny.maxRequestSize"), 100 * 1024^2)
-  })
+  at_stop <- NULL
+  local_mocked_bindings(onStop = function(fun, ...) at_stop <<- fun)
+
+  run_app()$onStart()
+  expect_gte(getOption("shiny.maxRequestSize"), 100 * 1024^2)
+  at_stop()
+  expect_null(getOption("shiny.maxRequestSize"))
+
+  # A limit the user set is left alone, and so is their own onStart.
   options(shiny.maxRequestSize = 1)
-  shiny::testServer(app_server, {
-    expect_equal(getOption("shiny.maxRequestSize"), 1)
-  })
+  at_stop <- NULL
+  started <- FALSE
+  run_app(onStart = function() started <<- TRUE)$onStart()
+  expect_equal(getOption("shiny.maxRequestSize"), 1)
+  expect_null(at_stop)
+  expect_true(started)
 })
 
 test_that("the app does not run checks with an empty threshold", {

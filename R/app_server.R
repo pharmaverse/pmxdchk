@@ -5,11 +5,6 @@
 #' @import shiny
 #' @noRd
 app_server <- function(input, output, session) {
-  # Shiny's 5 MB default is smaller than many pooled NMPK datasets.
-  if (is.null(getOption("shiny.maxRequestSize"))) {
-    options(shiny.maxRequestSize = 500 * 1024^2)
-  }
-
   upload <- mod_data_upload_server("upload")
   data_r <- reactive(upload()$data)
   thresholds <- mod_settings_server("settings")
