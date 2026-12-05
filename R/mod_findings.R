@@ -625,7 +625,9 @@ mod_findings_server <- function(id, results_r) {
         tags$p(r$rule),
         div(class = "detail-label", "What to do"),
         tags$p(r$guidance),
-        if (r$status == "flag" && length(affected()) > 0) {
+        # A subject is chosen to see its profile or to decide on it: with one
+        # subject and no profile there is nothing to choose.
+        if (finding_has_profile(r) || length(affected()) > 1) {
           tagList(
             div(
               class = "toolbar mt-3 mb-2",
@@ -634,17 +636,20 @@ mod_findings_server <- function(id, results_r) {
                 sprintf("Affected subject (%d)", length(affected())),
                 choices = affected(), selectize = FALSE, width = "220px"
               ),
-              div(
-                class = "btn-group",
-                actionButton(
-                  ns("prev_subject"), "Previous", icon = icon("chevron-left"),
-                  class = "btn-outline-secondary"
-                ),
-                actionButton(
-                  ns("next_subject"), "Next", icon = icon("chevron-right"),
-                  class = "btn-outline-secondary"
+              if (length(affected()) > 1) {
+                div(
+                  class = "btn-group",
+                  actionButton(
+                    ns("prev_subject"), "Previous",
+                    icon = icon("chevron-left"),
+                    class = "btn-outline-secondary"
+                  ),
+                  actionButton(
+                    ns("next_subject"), "Next", icon = icon("chevron-right"),
+                    class = "btn-outline-secondary"
+                  )
                 )
-              ),
+              },
               if (finding_has_profile(r)) {
                 actionLink(
                   ns("to_profiles"), "Open in Profiles",
@@ -677,6 +682,8 @@ mod_findings_server <- function(id, results_r) {
             },
             if (finding_has_profile(r)) {
               plotOutput(ns("plot"), height = "340px")
+            } else {
+              tableOutput(ns("subject_rows"))
             }
           )
         },
@@ -753,6 +760,22 @@ mod_findings_server <- function(id, results_r) {
       p
     }, res = 96)
 
+    # Without a profile, what the check found for the subject shown.
+    output$subject_rows <- renderTable({
+      r <- selected_result()
+      req(input$subject %in% affected())
+      rows <- if (is.null(r$flagged_records)) {
+        r$summary_table
+      } else {
+        order_record_columns(r)
+      }
+      req("ID" %in% names(rows))
+      rows <- rows[as.character(rows$ID) == input$subject, , drop = FALSE]
+      req(nrow(rows) > 0)
+      rows[] <- lapply(signif_doubles(rows), as.character)
+      rows
+    }, spacing = "s", na = "")
+
     detail_table <- function(get) {
       DT::renderDT({
         data <- get(selected_result())
@@ -760,7 +783,12 @@ mod_findings_server <- function(id, results_r) {
         DT::datatable(
           signif_doubles(data),
           class = "compact nowrap",
-          options = list(pageLength = 10, scrollX = TRUE, dom = "tp"),
+          options = list(
+            pageLength = 10, scrollX = TRUE, dom = "tp",
+            columnDefs = list(
+              list(targets = "_all", render = small_number_renderer())
+            )
+          ),
           rownames = FALSE
         )
       })

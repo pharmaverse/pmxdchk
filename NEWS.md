@@ -187,6 +187,14 @@
 * The check library shows no severity for a summary; counts use a thousands
   separator on every tab; the button on the Data tab reads "Re-run checks"
   after a run.
+* Choosing a subject of a finding without a profile shows what the check
+  found for that subject; the choice changed nothing on the page. A finding
+  with one subject has no "Previous" and "Next" and, without a profile, no
+  subject to choose.
+* A flagged dose record is drawn as a red dashed line in the profile of a
+  subject, as in the report.
+* Very small numbers in the tables are written like 1.0556e-5 instead of
+  0.000010556.
 
 ## Documentation
 

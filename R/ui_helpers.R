@@ -146,3 +146,21 @@ signif_doubles <- function(data, digits = 5) {
   })
   data
 }
+
+#' Write very small numbers of a table in scientific notation
+#'
+#' A browser writes 1.0556e-05 as 0.000010556. Below 0.0001 the number is
+#' written as R writes it, in the report for one.
+#'
+#' @return A [DT::JS()] function for `columnDefs[[i]]$render`.
+#' @noRd
+small_number_renderer <- function() {
+  DT::JS(paste(
+    "function(data, type) {",
+    "  if (type !== 'display' || typeof data !== 'number') return data;",
+    "  var size = Math.abs(data);",
+    "  return size > 0 && size < 1e-4 ? data.toExponential() : data;",
+    "}",
+    sep = "\n"
+  ))
+}

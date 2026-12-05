@@ -66,6 +66,27 @@ scale_color_review <- function(values) {
   ggplot2::scale_color_manual(values = palette)
 }
 
+#' Dashed lines at the dose records
+#'
+#' @param doses Dose records with a numeric `TIME` and a logical `flagged`
+#'   column.
+#' @return A list of ggplot layers: grey lines, and red lines at the flagged
+#'   records.
+#' @importFrom rlang .data
+#' @noRd
+dose_lines <- function(doses) {
+  dose_line <- function(rows, color) {
+    ggplot2::geom_vline(
+      data = rows, ggplot2::aes(xintercept = .data$TIME),
+      linetype = "dashed", color = color
+    )
+  }
+  list(
+    dose_line(doses[!doses$flagged, , drop = FALSE], "grey60"),
+    dose_line(doses[doses$flagged, , drop = FALSE], "#dc2626")
+  )
+}
+
 #' Concentration-time profile of one subject
 #'
 #' @param sub The subject's records, with `TIME`, `DV`, `EVID`, `.group`, and a
@@ -80,7 +101,7 @@ plot_subject_profile <- function(sub, subject, log_y = TRUE) {
   sub$DV <- suppressWarnings(as.numeric(sub$DV))
   evid <- suppressWarnings(as.numeric(sub$EVID))
   obs <- sub[evid %in% 0 & !is.na(sub$DV), , drop = FALSE]
-  doses <- sub[evid %in% c(1, 4), , drop = FALSE]
+  doses <- sub[evid %in% c(1, 4) & !is.na(sub$TIME), , drop = FALSE]
   if (nrow(obs) == 0) {
     return(NULL)
   }
@@ -90,13 +111,8 @@ plot_subject_profile <- function(sub, subject, log_y = TRUE) {
   }
   grouped <- length(unique(obs$.group)) > 1
 
-  p <- ggplot2::ggplot(obs, ggplot2::aes(x = .data$TIME, y = .data$DV))
-  if (nrow(doses) > 0) {
-    p <- p + ggplot2::geom_vline(
-      data = doses, ggplot2::aes(xintercept = .data$TIME),
-      linetype = "dashed", color = "grey60"
-    )
-  }
+  p <- ggplot2::ggplot(obs, ggplot2::aes(x = .data$TIME, y = .data$DV)) +
+    dose_lines(doses)
   p <- p + if (grouped) {
     list(
       ggplot2::geom_line(ggplot2::aes(color = .data$.group)),
@@ -117,7 +133,10 @@ plot_subject_profile <- function(sub, subject, log_y = TRUE) {
     ggplot2::labs(
       x = "TIME", y = "DV", color = NULL,
       title = paste("Subject", subject),
-      subtitle = "Red circle: flagged observation. Dashed line: dose.",
+      subtitle = paste(
+        "Red circle: flagged observation.",
+        "Dashed line: dose, red when flagged."
+      ),
       caption = if (log_y && dropped > 0) {
         paste0(
           dropped, " BLQ / non-positive point(s) omitted on the log scale."
@@ -249,17 +268,10 @@ plot_finding_profiles <- function(data, ids, flagged_rows = integer(),
     return(NULL)
   }
   doses <- d[evid %in% c(1, 4) & !is.na(d$TIME), , drop = FALSE]
-  dose_line <- function(rows, color) {
-    ggplot2::geom_vline(
-      data = rows, ggplot2::aes(xintercept = .data$TIME),
-      linetype = "dashed", color = color
-    )
-  }
   grouped <- length(unique(obs$.group)) > 1
 
   p <- ggplot2::ggplot(obs, ggplot2::aes(x = .data$TIME, y = .data$DV)) +
-    dose_line(doses[!doses$flagged, , drop = FALSE], "grey70") +
-    dose_line(doses[doses$flagged, , drop = FALSE], "#dc2626")
+    dose_lines(doses)
   p <- p + if (grouped) {
     list(
       ggplot2::geom_line(ggplot2::aes(color = .data$.group)),

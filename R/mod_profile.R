@@ -288,7 +288,12 @@ mod_profile_server <- function(id, data_r, results_r,
       table <- DT::datatable(
         events,
         class = "compact nowrap",
-        options = list(pageLength = 15, scrollX = TRUE, dom = "frtip"),
+        options = list(
+          pageLength = 15, scrollX = TRUE, dom = "frtip",
+          columnDefs = list(
+            list(targets = "_all", render = small_number_renderer())
+          )
+        ),
         rownames = FALSE
       )
       DT::formatStyle(
