@@ -89,19 +89,19 @@ mod_overview_server <- function(id, data_r) {
 
     output$n_subjects <- renderText({
       req(data_r())
-      as.character(dplyr::n_distinct(data_r()$ID))
+      format(dplyr::n_distinct(data_r()$ID), big.mark = ",")
     })
     output$n_records <- renderText({
       req(data_r())
-      as.character(nrow(data_r()))
+      format(nrow(data_r()), big.mark = ",")
     })
     output$n_obs <- renderText({
       req(data_r())
-      as.character(sum(evid() == 0, na.rm = TRUE))
+      format(sum(evid() == 0, na.rm = TRUE), big.mark = ",")
     })
     output$n_doses <- renderText({
       req(data_r())
-      as.character(sum(evid() %in% c(1, 4), na.rm = TRUE))
+      format(sum(evid() %in% c(1, 4), na.rm = TRUE), big.mark = ",")
     })
 
     output$blq_pct <- renderText({

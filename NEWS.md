@@ -178,6 +178,15 @@
   data preview; the status line stays visible while scrolling; the Findings tab
   shows the number of checks to review; severity, result, and triage state are
   shown as badges; plots use a colour-blind safe palette.
+* "Next finding" keeps the finding it opens in view in the list; a tab opens at
+  its top, also after "Run checks" at the bottom of the Data tab; going back
+  from "All" to "To review" opens the first finding instead of an empty pane.
+* A threshold below its minimum, such as an outlier cutoff of 0, is refused by
+  the app and by `run_nmpk_checks()` and named in the message. It was accepted
+  and flagged nearly every observation.
+* The check library shows no severity for a summary; counts use a thousands
+  separator on every tab; the button on the Data tab reads "Re-run checks"
+  after a run.
 
 ## Documentation
 

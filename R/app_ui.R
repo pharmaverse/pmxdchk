@@ -8,6 +8,14 @@ app_ui <- function(request) {
   tagList(
     # Leave this function for adding external resources
     golem_add_external_resources(),
+    # A tab opens at its top, wherever the tab left was scrolled to.
+    tags$head(tags$script(HTML(
+      "document.addEventListener('shown.bs.tab', function(e) {
+        if (e.target.closest('#main_nav')) {
+          window.scrollTo({top: 0, behavior: 'instant'});
+        }
+      });"
+    ))),
     bslib::page_navbar(
       title = "pmxdchk",
       id = "main_nav",
