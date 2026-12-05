@@ -186,4 +186,6 @@
 * The package has a website, <https://pharmaverse.github.io/pmxdchk/>, with the
   function reference and a check reference built from the package. The browser
   demo moved to <https://pharmaverse.github.io/pmxdchk/demo/>.
+* The report and the CSV exports can be downloaded in the browser demo; in
+  Chrome and Edge the download failed with "File wasn't available on site".
 * Help pages render code and links; they showed the markdown source.
