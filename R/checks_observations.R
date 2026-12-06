@@ -114,29 +114,38 @@ check_obs_outliers <- function(data, thresholds) {
     dv <- dv / dose
     obs <- obs[!is.na(dv[obs])]
   }
-  if (length(obs) < thresholds$outlier_min_n) {
+
+  by_time <- "NTIME" %in% names(data)
+  since <- since_dose(data)
+  by_tad <- !by_time && any(!is.na(since$time[obs]))
+  grp <- obs_group(data)
+  if (by_time) {
+    grp <- paste(grp, data$NTIME)
+  } else if (by_tad) {
+    band <- ifelse(since$time > 0, round(log2(since$time)), -Inf)
+    grp <- paste(grp, since$first, band)
+  }
+  groups <- split(obs, grp[obs])
+  groups <- groups[lengths(groups) >= thresholds$outlier_min_n]
+  if (length(groups) == 0) {
     return(result_skip(
       "Too few quantifiable observations for outlier detection."
     ))
   }
-
-  by_time <- "NTIME" %in% names(data)
-  grp <- obs_group(data)
-  if (by_time) {
-    grp <- paste(grp, data$NTIME)
-  }
-  flagged <- unlist(lapply(split(obs, grp[obs]), function(i) {
-    if (length(i) < thresholds$outlier_min_n) {
-      return(integer())
-    }
+  flagged <- sort(unlist(lapply(groups, function(i) {
     i[robust_outliers(log(dv[i]), thresholds$outlier_nmad)]
-  }), use.names = FALSE)
-  flagged <- sort(flagged)
+  }), use.names = FALSE))
 
   scope <- paste0(
     if (by_dose) "dose-normalized ",
     "concentration outlier(s) relative to ",
-    if (by_time) "their nominal time point" else "the dataset"
+    if (by_time) {
+      "their nominal time point"
+    } else if (by_tad) {
+      "observations at a similar time after dose"
+    } else {
+      "the dataset"
+    }
   )
   if (length(flagged) == 0) {
     return(result_pass(paste0("No ", scope, ".")))
@@ -259,7 +268,8 @@ check_obs_blq_middle <- function(data, thresholds) {
 #' CORE-OBS-006: Minimum quantifiable PK records per subject or occasion
 #'
 #' Flags subjects (or subject-occasions) with fewer than
-#' `thresholds$min_quantifiable_n` quantifiable observations.
+#' `thresholds$min_quantifiable_n` quantifiable observations, unless they are
+#' enough to be the design of the study, see `by_design()`.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list; uses `min_quantifiable_n`.
@@ -283,6 +293,13 @@ check_obs_min_records <- function(data, thresholds) {
   if (nrow(bad) == 0) {
     return(result_pass(paste0(
       "All subjects/occasions have at least ", n, " quantifiable records."
+    )))
+  }
+  if (by_design(nrow(bad), nrow(counts))) {
+    return(result_pass(paste0(
+      nrow(bad), " of ", nrow(counts), " subject/occasion(s) have fewer than ",
+      n, " quantifiable records: sparse sampling, taken as the design of ",
+      "the study."
     )))
   }
   result_flag(
@@ -332,9 +349,13 @@ register_observations_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Among quantifiable observations with the same nominal time and ",
-      "analyte or compartment (or analyte only when no nominal time is ",
-      "mapped), flags log concentrations more than the outlier cutoff ",
-      "(robust |z|) from the group median. Concentrations are first ",
+      "analyte or compartment, flags log concentrations more than the ",
+      "outlier cutoff (robust |z|) from the group median. When no nominal ",
+      "time is mapped, observations are grouped by the time since the ",
+      "subject's latest dose instead, in bands that each span a twofold ",
+      "range, separately after a first dose and after later doses. ",
+      "Groups smaller than the minimum group size are not ",
+      "assessed. Concentrations are first ",
       "divided by the amount of the subject's most recent dose, so that ",
       "dose levels are comparable; observations of subjects without a ",
       "dose record are not assessed."
@@ -421,7 +442,9 @@ register_observations_checks <- function() {
     rule = paste0(
       "Flags subjects, or subject-occasions when OCC exists, with fewer ",
       "quantifiable observations (MDV = 0, non-missing DV) than the ",
-      "minimum set in the thresholds."
+      "minimum set in the thresholds. When more than one in ten has that ",
+      "few (and at least three), the sampling is sparse by design and ",
+      "nothing is flagged."
     ),
     guidance = paste0(
       "Decide whether these subjects carry enough information to keep in ",

@@ -1,15 +1,18 @@
 #' CORE-STRUCT-001: Core NONMEM variable presence
 #'
 #' Checks whether the core modeling variables are present. When one is absent it
-#' is reported so dependent checks can be skipped by the runner.
+#' is reported so dependent checks can be skipped by the runner. An `MDV` that
+#' `prepare_dataset()` worked out is reported as missing all the same.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused; kept for a uniform signature).
+#' @param dataset The prepared dataset, for the variables it worked out.
 #' @return A partial check result.
 #' @noRd
-check_struct_core_variables <- function(data, thresholds) {
+check_struct_core_variables <- function(data, thresholds, dataset = NULL) {
   core <- c("ID", "TIME", "EVID", "MDV", "DV", "AMT")
-  missing <- setdiff(core, names(data))
+  derived <- intersect(core, dataset$derived)
+  missing <- core[!core %in% names(data) | core %in% derived]
   if (length(missing) == 0) {
     return(result_pass(
       "All core NONMEM variables present (ID, TIME, EVID, MDV, DV, AMT)."
@@ -17,10 +20,19 @@ check_struct_core_variables <- function(data, thresholds) {
   }
   result_flag(
     message = paste0(
-      "Missing core variable(s): ", paste(missing, collapse = ", "), "."
+      "Missing core variable(s): ", paste(missing, collapse = ", "), ".",
+      if (length(derived) > 0) {
+        paste0(
+          " For the other checks MDV was taken from EVID: 0 on observation ",
+          "records, 1 on all others."
+        )
+      }
     ),
     n_flagged = length(missing),
-    summary_table = tibble::tibble(variable = missing, status = "missing")
+    summary_table = tibble::tibble(
+      variable = missing,
+      status = ifelse(missing %in% derived, "taken from EVID", "missing")
+    )
   )
 }
 
@@ -309,7 +321,9 @@ register_structure_checks <- function() {
     ),
     guidance = paste0(
       "Map the missing variable on the Data tab, or add it to the ",
-      "dataset. Checks that need it are skipped until then."
+      "dataset. Checks that need it are skipped until then, except for ",
+      "MDV, which is taken from EVID (0 on observation records, 1 on all ",
+      "others) so that they can run."
     )
   )
 

@@ -102,6 +102,25 @@
   of 37 s on 211,000 records); the results are the same.
 * CORE-STUDYTYPE-001 is titled "Study Type Inference": the study type is no
   longer confirmed by the user.
+* Fewer flags on features of a study, found by running the checks on public
+  datasets of real studies (quinidine, phenobarbital, warfarin, mavoglurant):
+  a loading dose is compared with other first doses, not with maintenance
+  doses (CORE-DOSE-002); a covariate is time-varying when it changes in more
+  than one subject in ten, instead of half of them (CORE-COV-001,
+  `guess_covariates()`); sparse sampling in more than one subject in ten is
+  the design of the study, not a shortage of records (CORE-OBS-006); and two
+  doses at the same time in different occasions are not a repeated dose
+  (CORE-TIME-002).
+* CORE-OBS-005 without a nominal time compares concentrations at a similar
+  time after the latest dose, instead of all concentrations of an analyte
+  with one another, which flagged trough samples. It skips when no group of
+  observations is large enough to assess.
+* CORE-OCC-001 reports a `TIME` that starts again at a new occasion as that:
+  one record for each restart that is not a reset record (`EVID` 3 or 4),
+  instead of every record of the later occasion.
+* A dataset without `MDV` is checked as one with `MDV` 0 on observation
+  records and 1 on all others. CORE-STRUCT-001 still reports `MDV` as missing
+  and says so; the checks that need it no longer skip.
 
 ## App
 

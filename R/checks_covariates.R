@@ -352,8 +352,8 @@ register_covariates_checks <- function() {
       "time-varying must have one value per subject. Unless the ",
       "covariates are stated, SEX, RACE, ETHNIC, and COUNTRY are taken ",
       "as categorical, and a continuous covariate as time-varying when ",
-      "its name does not end in BL and it changes in at least half of ",
-      "the subjects."
+      "its name does not end in BL and it changes in more than one ",
+      "subject in ten (and in at least three)."
     ),
     guidance = paste0(
       "Correct the inconsistent records. If the covariate is meant to be ",

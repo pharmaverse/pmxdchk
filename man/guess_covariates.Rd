@@ -26,9 +26,9 @@ covariates (height, BSA, renal and hepatic laboratory values, with or
 without a \code{BL} suffix).
 \item \code{categorical}: \code{SEX}, \code{RACE}, \code{ETHNIC}, \code{COUNTRY}.
 \item \code{time_varying}: the continuous covariates, other than those with a \code{BL}
-suffix, that take more than one value in at least half of the subjects.
-A covariate that varies in only a few subjects is treated as fixed, so
-that those subjects are reported as inconsistent.
+suffix, that take more than one value in more than one subject in ten
+(and in at least three). A covariate that varies in fewer subjects is
+treated as fixed, so that those subjects are reported as inconsistent.
 }
 }
 \examples{

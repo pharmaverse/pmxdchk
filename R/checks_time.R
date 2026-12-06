@@ -42,8 +42,8 @@ check_time_nondecreasing <- function(data, thresholds) {
 #' CORE-TIME-002: Same-time event pattern review
 #'
 #' Flags multiple dose records (EVID 1 or 4) that share the same subject, TIME,
-#' and compartment (when CMT is present), a pattern that usually warrants
-#' review.
+#' compartment (when CMT is present), and occasion (when OCC is present), a
+#' pattern that usually warrants review.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
@@ -53,8 +53,8 @@ check_time_same_time_events <- function(data, thresholds) {
   time <- data$TIME
   evid <- data$EVID
   key <- paste(data$ID, time, sep = "_")
-  if ("CMT" %in% names(data)) {
-    key <- paste(key, data$CMT, sep = "_")
+  for (variable in intersect(c("CMT", "OCC"), names(data))) {
+    key <- paste(key, data[[variable]], sep = "_")
   }
   is_dose <- is_dose(evid) & !is.na(time)
 
@@ -222,7 +222,7 @@ register_time_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Flags two or more dose records (EVID 1 or 4) with the same ID, ",
-      "TIME, and CMT."
+      "TIME, and, when present, CMT and OCC."
     ),
     guidance = paste0(
       "Check for duplicated dosing or a merge error. Split doses into ",
