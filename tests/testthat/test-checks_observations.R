@@ -11,11 +11,31 @@ test_that("CORE-OBS-001 flags MDV=0 with missing DV", {
 })
 
 test_that("CORE-OBS-005 flags a concentration outlier", {
-  data <- make_clean_nmpk()
+  data <- make_multidose_nmpk()
   data$DV[data$EVID == 0][1] <- 1e6
   res <- check_obs_outliers(data, default_thresholds())
   expect_equal(res$status, "flag")
   expect_true(res$n_flagged >= 1L)
+})
+
+test_that("CORE-OBS-005 skips when no time point has enough observations", {
+  res <- check_obs_outliers(make_clean_nmpk(), default_thresholds())
+  expect_equal(res$status, "skip")
+})
+
+test_that("since_dose counts from the latest dose, implied ones included", {
+  data <- tibble::tibble(
+    ID = c(1, 1, 1, 1, 1, 1, 2),
+    TIME = c(-1, 0, 2, 24, 30, 50, 3),
+    EVID = c(0, 1, 0, 1, 0, 0, 0),
+    AMT = c(0, 100, 0, 50, 0, 0, 0),
+    ADDL = c(NA, 0, NA, 2, NA, NA, NA),
+    II = c(NA, 0, NA, 12, NA, NA, NA)
+  )
+  since <- since_dose(data)
+  expect_equal(since$time, c(NA, 0, 2, 0, 6, 2, NA))
+  expect_equal(since$first, c(NA, TRUE, TRUE, FALSE, FALSE, FALSE, NA))
+  expect_true(all(is.na(since_dose(data[names(data) != "AMT"])$time)))
 })
 
 test_that("CORE-OBS-005 skips when too few observations", {

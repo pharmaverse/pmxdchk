@@ -138,6 +138,58 @@ reference_dose <- function(data) {
   out
 }
 
+#' Where each record stands after the subject's latest dose
+#'
+#' The latest dose of a record is the subject's latest dose record (`EVID` 1
+#' or 4 with a positive `AMT`) at or before the record's `TIME`.
+#'
+#' @param data A mapped NMPK dataset.
+#' @return A list of two vectors the length of `data`: `time`, the time since
+#'   the latest dose, counting the doses implied by `ADDL` and `II` on its
+#'   record, and `first`, whether that dose is the subject's first. Both are
+#'   `NA` for records before the subject's first dose or when `ID`, `TIME`,
+#'   `EVID`, or `AMT` is absent.
+#' @noRd
+since_dose <- function(data) {
+  n <- nrow(data)
+  if (!all(c("ID", "TIME", "EVID", "AMT") %in% names(data))) {
+    return(list(time = rep(NA_real_, n), first = rep(NA, n)))
+  }
+  id <- as.character(data$ID)
+  dosed <- is_dose(data$EVID) & !is.na(data$AMT) & data$AMT > 0
+  ord <- order(id, data$TIME, !dosed)
+  last <- cummax(ifelse(dosed[ord], seq_len(n), 0L))
+  last[last == 0] <- NA
+  from <- ord[last]
+  elapsed <- ifelse(id[from] == id[ord], data$TIME[ord] - data$TIME[from], NA)
+  repeats <- rep(0, n)
+  if (all(c("ADDL", "II") %in% names(data))) {
+    ii <- data$II[from]
+    repeats <- pmin(floor(elapsed / ii), data$ADDL[from])
+    repeats[!(repeats > 0 & ii > 0) %in% TRUE] <- 0
+    elapsed <- elapsed - ifelse(repeats > 0, repeats * ii, 0)
+  }
+  opening <- dosed[ord] & !duplicated(paste(id[ord], dosed[ord]))
+  first <- ifelse(is.na(elapsed), NA, opening[last] & repeats == 0)
+  out <- list(time = numeric(n), first = logical(n))
+  out$time[ord] <- elapsed
+  out$first[ord] <- first
+  out
+}
+
+#' Whether a pattern is part of the study design
+#'
+#' Something seen in more than one subject in ten, and in at least three, is
+#' taken as a feature of the study rather than an error in those subjects.
+#'
+#' @param n Number of subjects, or subject-occasions, showing the pattern.
+#' @param total Number assessed.
+#' @return `TRUE` or `FALSE`.
+#' @noRd
+by_design <- function(n, total) {
+  n >= 3 && n > total / 10
+}
+
 #' Observation grouping label
 #'
 #' Labels each record with the analyte / matrix it belongs to, using `DVID` and
@@ -174,9 +226,9 @@ obs_group <- function(data) {
 #'   without a `BL` suffix).
 #' * `categorical`: `SEX`, `RACE`, `ETHNIC`, `COUNTRY`.
 #' * `time_varying`: the continuous covariates, other than those with a `BL`
-#'   suffix, that take more than one value in at least half of the subjects.
-#'   A covariate that varies in only a few subjects is treated as fixed, so
-#'   that those subjects are reported as inconsistent.
+#'   suffix, that take more than one value in more than one subject in ten
+#'   (and in at least three). A covariate that varies in fewer subjects is
+#'   treated as fixed, so that those subjects are reported as inconsistent.
 #'
 #' @param data A data frame with canonical variable names, see
 #'   [guess_mapping()].
@@ -226,10 +278,11 @@ continuous_covariates <- function(data) {
 
 #' Continuous covariates that are time-varying by design
 #'
-#' A covariate is treated as time-varying when it takes more than one value in
-#' at least half of the subjects. Columns with a `BL` suffix are baseline by
-#' definition. Covariates that vary in only a few subjects are treated as fixed,
-#' so those subjects are reported as inconsistencies.
+#' A covariate is treated as time-varying when the subjects in which it takes
+#' more than one value are enough to be the design of the study, see
+#' `by_design()`. Columns with a `BL` suffix are baseline by definition.
+#' Covariates that vary in only a few subjects are treated as fixed, so those
+#' subjects are reported as inconsistencies.
 #'
 #' @param data A mapped NMPK dataset.
 #' @return A character vector of column names.
@@ -241,7 +294,7 @@ time_varying_covariates <- function(data) {
   }
   varies <- vapply(covs, function(cv) {
     n <- tapply(data[[cv]], data$ID, function(x) length(unique(x[!is.na(x)])))
-    isTRUE(mean(n > 1, na.rm = TRUE) >= 0.5)
+    by_design(sum(n > 1), length(n))
   }, logical(1))
   covs[varies]
 }

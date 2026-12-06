@@ -132,8 +132,8 @@ attr(findings, "dataset")$covariates
 ```
 
 A covariate that the guess does not know by name is left out, and a
-time-varying one is recognised only when it changes in at least half of the
-subjects. State them yourself where the guess is wrong:
+time-varying one is recognised only when it changes in more than one subject
+in ten. State them yourself where the guess is wrong:
 
 ```{r, eval = FALSE}
 run_nmpk_checks(

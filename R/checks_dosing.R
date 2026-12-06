@@ -33,7 +33,10 @@ check_dose_amt_validity <- function(data, thresholds) {
 #' Lists the distinct dose amounts and flags dose records whose log AMT is a
 #' robust (MAD-based) outlier, catching likely unit or pooling errors. The
 #' spread is floored at a 1.5-fold difference so that ordinary dose levels in a
-#' dataset dominated by one dose are not flagged.
+#' dataset dominated by one dose are not flagged. The first dose record of each
+#' subject is compared with the other first doses and later doses with later
+#' doses, unless either set has fewer than three records, so that a loading
+#' dose is not an outlier among maintenance doses.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list; uses `outlier_nmad`.
@@ -49,7 +52,13 @@ check_dose_distribution <- function(data, thresholds) {
   }
 
   log_amt <- log(amt[dose])
-  z <- abs(log_amt - median(log_amt)) / max(mad(log_amt), log(1.5))
+  first <- !duplicated(data[["ID"]][dose])
+  if (length(first) == 0 || min(sum(first), sum(!first)) < 3) {
+    first <- rep(TRUE, length(dose))
+  }
+  z <- stats::ave(log_amt, first, FUN = function(x) {
+    abs(x - median(x)) / max(mad(x), log(1.5))
+  })
   flagged <- dose[z > thresholds$outlier_nmad]
   n_doses <- table(amt[dose])
   levels <- tibble::tibble(
@@ -290,7 +299,9 @@ register_dosing_checks <- function() {
       "Lists the distinct dose amounts. Flags amounts whose log value is ",
       "more than the outlier cutoff (robust |z|) from the median, with a ",
       "minimum spread equal to a 1.5-fold difference so that ordinary ",
-      "dose levels are not flagged."
+      "dose levels are not flagged. A subject's first dose is compared ",
+      "with the first doses of the other subjects and later doses with ",
+      "later doses, so that a loading dose is not flagged."
     ),
     guidance = paste0(
       "Check flagged amounts for unit errors (mg versus ug) or data entry ",

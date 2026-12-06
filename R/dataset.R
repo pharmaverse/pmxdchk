@@ -39,8 +39,9 @@ n_unparsable <- function(x) {
 #'
 #' Done once, before any check, plot, or export: the variable mapping is
 #' applied, the variables in `numeric_variables()` are converted to numbers,
-#' every record gets its row number in `.rowid`, and the covariates are
-#' settled. Checks, plots, and exports all work from the result.
+#' a missing `MDV` is taken from `EVID` (0 on observation records, 1 on all
+#' others), every record gets its row number in `.rowid`, and the covariates
+#' are settled. Checks, plots, and exports all work from the result.
 #'
 #' @param data A data frame, or a dataset that is already prepared.
 #' @param mapping Named character vector mapping canonical variable names to
@@ -51,9 +52,10 @@ n_unparsable <- function(x) {
 #' @param ignore Canonical names used by columns that must not be read as
 #'   that variable, see `apply_mapping()`.
 #' @return A `pmxdchk_dataset`: a list with `data` (the prepared tibble), `raw`
-#'   (the dataset as it was given), `mapping`, `covariates`, `name`, and
+#'   (the dataset as it was given), `mapping`, `covariates`, `name`,
 #'   `unparsable` (a named integer vector: per variable expected to be
-#'   numeric, the number of values that are not).
+#'   numeric, the number of values that are not), and `derived` (the names of
+#'   the variables that were not in the dataset and were worked out).
 #' @noRd
 prepare_dataset <- function(data, mapping = NULL, name = NULL,
                             covariates = NULL, ignore = character()) {
@@ -71,6 +73,11 @@ prepare_dataset <- function(data, mapping = NULL, name = NULL,
   unparsable <- vapply(prepared[expected], n_unparsable, integer(1))
   for (variable in intersect(numeric_variables(), names(prepared))) {
     prepared[[variable]] <- to_number(prepared[[variable]])
+  }
+  derived <- character()
+  if (!"MDV" %in% names(prepared) && "EVID" %in% names(prepared)) {
+    prepared$MDV <- as.numeric(!is_obs(prepared$EVID))
+    derived <- "MDV"
   }
   prepared[[".rowid"]] <- seq_len(nrow(prepared))
   guessed <- guess_covariates(prepared)
@@ -90,7 +97,7 @@ prepare_dataset <- function(data, mapping = NULL, name = NULL,
   structure(
     list(
       data = prepared, raw = raw, mapping = mapping, covariates = covariates,
-      name = name, unparsable = unparsable[unparsable > 0]
+      name = name, unparsable = unparsable[unparsable > 0], derived = derived
     ),
     class = "pmxdchk_dataset"
   )
