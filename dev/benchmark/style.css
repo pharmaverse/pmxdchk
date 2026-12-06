@@ -34,7 +34,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 20px 24px 60px; }
   border-color: #f5b5b5; color: var(--red); }
 .chip.quiet, .chip.approved, .chip.as-expected, .chip.pass {
   background: #e3f5e8; border-color: #a9d9b6; color: var(--green); }
-.chip.in-review { background: #fff3d6; border-color: #f0d28a;
+.chip.in-review, .chip.known-gap { background: #fff3d6; border-color: #f0d28a;
   color: var(--amber); }
 .chip.real { background: #e7f1fb; border-color: #b6d4f2; color: #0b4a8f; }
 table { border-collapse: collapse; width: 100%; margin: 8px 0;

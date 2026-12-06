@@ -35,12 +35,14 @@ bench_multidose <- function(first = 100, later = 100) {
   data
 }
 
-# `bench_rich()` given twice to each subject, the clock starting again at the
-# second occasion, which begins with a record of `evid`.
-bench_crossover <- function(evid = 1) {
+# `bench_rich()` given twice to each subject. The second occasion begins with
+# a record of `evid`, `washout` hours after the first: at zero the clock starts
+# again.
+bench_crossover <- function(evid = 1, washout = 0) {
   first <- cbind(bench_rich(), OCC = 1)
   second <- cbind(bench_rich(), OCC = 2)
   second$EVID[second$EVID == 1] <- evid
+  second$TIME <- second$TIME + washout
   data <- rbind(first, second)
   data <- data[order(data$ID, data$OCC), ]
   rownames(data) <- NULL
@@ -72,157 +74,112 @@ bench_phenobarbital <- function() {
   bench_events(data, data.frame(WT = data$Wt))
 }
 
-# A case. `flag` names every check that must flag the dataset and `rows` the
-# records a check must flag, by check. The rest is for the reviewer: `subject`
-# to draw (none: all subjects), `changed` records to point out, and `watch`
-# checks whose message is shown.
-bench_case <- function(id, title, about, data, flag = character(),
-                       rows = list(), subject = NULL, changed = integer(),
-                       watch = flag) {
-  list(
-    id = id, title = title, about = about, data = data, flag = flag,
-    rows = rows, subject = subject, changed = changed, watch = watch
-  )
+# `bench_rich()` with a nominal time. The samples are taken up to two minutes
+# early or late.
+bench_nominal <- function() {
+  data <- bench_rich()
+  data$NTIME <- data$TIME
+  late <- (data$ID %% 5 - 2) / 100
+  data$TIME <- ifelse(data$EVID == 0, data$TIME + late, data$TIME)
+  data
 }
 
-benchmark_cases <- function() {
-  rich <- bench_rich()
+# `bench_rich()` dosed once a day for a week, written as one dose record with
+# additional doses.
+bench_addl <- function() {
+  data <- bench_rich()
+  data$ADDL <- ifelse(data$EVID == 1, 6, 0)
+  data$II <- ifelse(data$EVID == 1, 24, 0)
+  data
+}
 
-  loading <- bench_multidose(first = 1000)
+# `bench_rich()` dosed at steady state.
+bench_steady <- function() {
+  data <- bench_rich()
+  data$SS <- ifelse(data$EVID == 1, 1, 0)
+  data$II <- ifelse(data$EVID == 1, 24, 0)
+  data
+}
 
-  unit_dose <- bench_multidose()
-  dose_row <- which(
-    unit_dose$ID == 7 & unit_dose$TIME == 48 & unit_dose$EVID == 1
-  )
-  unit_dose$AMT[dose_row] <- 1e5
+# `bench_rich()` given as a two-hour infusion.
+bench_infusion <- function() {
+  data <- bench_rich()
+  data$RATE <- ifelse(data$EVID == 1, 50, 0)
+  data$DUR <- ifelse(data$EVID == 1, 2, 0)
+  data
+}
 
-  weighed <- rich
-  later <- weighed$ID <= 8 & weighed$TIME >= 96
-  weighed$WT[later] <- weighed$WT[later] + 2
+# `bench_rich()` with a limit of quantification of 0.01: the last sample of
+# every subject is below it and marked.
+bench_blq <- function() {
+  data <- bench_rich()
+  data$LLOQ <- 0.01
+  below <- data$EVID == 0 & data$DV < data$LLOQ
+  data$BLQ <- as.integer(below)
+  data$MDV[below] <- 1
+  data$DV[below] <- NA
+  data
+}
 
-  weight_typo <- rich
-  typo_row <- which(weight_typo$ID == 5 & weight_typo$TIME == 4)
-  weight_typo$WT[typo_row] <- 6.5
+# `bench_rich()` with a metabolite at a third of the parent concentration.
+bench_analytes <- function() {
+  parent <- cbind(bench_rich(), CMT = 2, DVID = 1, ANALYTE = "PARENT")
+  parent$CMT[parent$EVID == 1] <- 1
+  metabolite <- parent[parent$EVID == 0, ]
+  metabolite$DV <- signif(metabolite$DV / 3, 4)
+  metabolite$CMT <- 3
+  metabolite$DVID <- 2
+  metabolite$ANALYTE <- "METABOLITE"
+  data <- rbind(parent, metabolite)
+  data <- data[order(data$ID, data$TIME, -data$EVID, data$DVID), ]
+  rownames(data) <- NULL
+  data
+}
 
-  second_sample <- rich$TIME == 12 & rich$ID %% 2 == 0
-  sparse <- rich[rich$EVID == 1 | rich$TIME == 4 | second_sample, ]
+# `bench_rich()` with the covariates of a typical study.
+bench_covariates <- function() {
+  data <- bench_rich()
+  id <- data$ID
+  data$AGE <- 30 + id
+  data$SEX <- ifelse(id %% 2 == 0, "F", "M")
+  data$SEXN <- ifelse(id %% 2 == 0, 2, 1)
+  data$RACE <- c("WHITE", "ASIAN", "BLACK OR AFRICAN AMERICAN")[id %% 3 + 1]
+  data$HT <- 160 + id %% 9 * 3
+  data$CRCL <- 80 + id %% 11 * 4
+  data
+}
 
-  one_sample <- rich[!(rich$ID == 5 & rich$EVID == 0 & rich$TIME != 4), ]
+# `bench_covariates()` pooled from two studies of 15 subjects each.
+bench_pooled <- function() {
+  data <- bench_covariates()
+  data$STUDYID <- ifelse(data$ID <= 15, "STUDY-A", "STUDY-B")
+  data$USUBJID <- sprintf("%s-%03d", data$STUDYID, data$ID)
+  data
+}
 
-  unit_conc <- rich
-  conc_row <- which(unit_conc$ID == 7 & unit_conc$TIME == 4)
-  unit_conc$DV[conc_row] <- unit_conc$DV[conc_row] * 1000
+# `bench_rich()` with an exclusion flag: the first sample of two subjects is
+# excluded, with the reason.
+bench_exclusion <- function() {
+  data <- bench_rich()
+  out <- data$ID %in% c(3, 12) & data$TIME == 0.5
+  data$EXCL <- as.integer(out)
+  data$EXCLRSN <- ifelse(out, "Sample haemolysed", "")
+  data
+}
 
-  restart <- bench_crossover()
-  reset <- bench_crossover(evid = 4)
-  second_start <- which(restart$OCC == 2 & restart$TIME == 0)
-
+# A case. `check` is the check of the checklist the case is about, `flag`
+# names every check that must flag the dataset, and `rows` the records a check
+# must flag, by check. `gap` says what the package does not do yet, for a case
+# whose expected result it does not give. The rest is for the reviewer:
+# `subject` to draw (none: all subjects), `changed` records to point out, and
+# `watch` checks whose message is shown.
+bench_case <- function(id, check, title, about, data, flag = character(),
+                       rows = list(), subject = NULL, changed = integer(),
+                       watch = union(check, flag), gap = NULL) {
   list(
-    bench_case(
-      "rich-washout", "Rich sampling over a long washout",
-      paste(
-        "A single-dose study sampled for a week, without a nominal time.",
-        "The last concentrations are thousands of times lower than the peak."
-      ),
-      rich,
-      watch = "CORE-OBS-005"
-    ),
-    bench_case(
-      "loading-dose", "Loading dose",
-      "Every subject starts on a loading dose ten times the later doses.",
-      loading,
-      subject = 1, changed = which(loading$AMT == 1000),
-      watch = "CORE-DOSE-002"
-    ),
-    bench_case(
-      "dose-unit-error", "Dose 1000 times too high",
-      paste(
-        "The third dose of subject 7 is 100000 instead of 100, as when",
-        "micrograms are entered for milligrams. Samples taken after that",
-        "dose are flagged with it: per unit of dose they are far too low."
-      ),
-      unit_dose,
-      flag = c("CORE-DOSE-002", "CORE-OBS-005"),
-      rows = list("CORE-DOSE-002" = dose_row),
-      subject = 7, changed = dose_row
-    ),
-    bench_case(
-      "weight-over-time", "Weight measured again during the study",
-      paste(
-        "In 8 of 30 subjects the weight on the last two records is 2 kg",
-        "higher: it was measured again, and the dataset carries it as a",
-        "time-varying covariate."
-      ),
-      weighed,
-      subject = 1, changed = which(later),
-      watch = c("CORE-COV-001", "CORE-COV-006")
-    ),
-    bench_case(
-      "weight-typo", "Weight typed wrong on one record",
-      "One record of subject 5 has a weight of 6.5 instead of 65.",
-      weight_typo,
-      flag = "CORE-COV-001",
-      subject = 5, changed = typo_row
-    ),
-    bench_case(
-      "sparse-sampling", "Sparse sampling",
-      paste(
-        "One sample in half of the subjects and two in the others, as in",
-        "routine therapeutic drug monitoring."
-      ),
-      sparse,
-      watch = "CORE-OBS-006"
-    ),
-    bench_case(
-      "single-sample-subject", "One subject with a single sample",
-      "Subject 5 of a richly sampled study has one sample left.",
-      one_sample,
-      flag = "CORE-OBS-006",
-      subject = 5
-    ),
-    bench_case(
-      "concentration-unit-error", "Concentration 1000 times too high",
-      paste(
-        "The 4-hour concentration of subject 7 is 1000 times too high, as",
-        "when ng/mL is reported for ug/mL."
-      ),
-      unit_conc,
-      flag = "CORE-OBS-005",
-      rows = list("CORE-OBS-005" = conc_row),
-      subject = 7, changed = conc_row
-    ),
-    bench_case(
-      "clock-restart", "Clock restarts at a new occasion, no reset record",
-      paste(
-        "A crossover: TIME starts at zero again in the second occasion, on",
-        "an ordinary dose record (EVID 1). NONMEM stops at a TIME lower",
-        "than that of the record before, unless it is a reset record."
-      ),
-      restart,
-      flag = "CORE-OCC-001",
-      rows = list("CORE-OCC-001" = second_start),
-      subject = 1, changed = second_start
-    ),
-    bench_case(
-      "clock-reset", "Clock restarts on a reset record",
-      paste(
-        "The same crossover, with a reset dose (EVID 4) opening the second",
-        "occasion."
-      ),
-      reset,
-      subject = 1, changed = second_start,
-      watch = c("CORE-OCC-001", "CORE-TIME-002")
-    ),
-    bench_case(
-      "no-mdv", "No MDV column",
-      paste(
-        "A dataset without MDV, as tools other than NONMEM write it. The",
-        "column is reported as missing and the other checks still run."
-      ),
-      rich[names(rich) != "MDV"],
-      flag = "CORE-STRUCT-001",
-      subject = 1
-    )
+    id = id, check = check, title = title, about = about, data = data,
+    flag = flag, rows = rows, subject = subject, changed = changed,
+    watch = watch, gap = gap
   )
 }
 
@@ -231,7 +188,7 @@ benchmark_cases <- function() {
 benchmark_real_cases <- function() {
   list(
     bench_case(
-      "quinidine", "Quinidine, routine clinical data",
+      "quinidine", "CORE-OBS-006", "Quinidine, routine clinical data",
       paste(
         "136 patients, 1 to 11 concentrations each (Verme et al. 1992, in",
         "the nlme package). Two flags remain: one concentration a fifth of",
@@ -245,7 +202,7 @@ benchmark_real_cases <- function() {
       watch = c("CORE-OBS-005", "CORE-COV-001", "CORE-OBS-006")
     ),
     bench_case(
-      "phenobarbital", "Phenobarbital in neonates",
+      "phenobarbital", "CORE-DOSE-002", "Phenobarbital in neonates",
       paste(
         "59 neonates, a loading dose and maintenance doses, 1 to 6",
         "concentrations each (Grasela and Donn 1985, in the nlme package).",
