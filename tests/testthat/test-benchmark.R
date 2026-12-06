@@ -19,18 +19,9 @@ test_that("a dataset without MDV is still checked", {
 
 test_that("real datasets are flagged only where a reviewer would look", {
   skip_if_not_installed("nlme")
-  # Quinidine: one concentration a fifth of the others at that time after
-  # dose, and the age of 7 subjects, who grew a year older in follow-up.
-  expect_setequal(
-    flagged_checks(run_nmpk_checks(bench_quinidine())),
-    c("CORE-OBS-005", "CORE-COV-001")
-  )
-  # Phenobarbital: 5 later doses the size of a loading dose, and the weight of
-  # the 2 heaviest neonates.
-  expect_setequal(
-    flagged_checks(run_nmpk_checks(bench_phenobarbital())),
-    c("CORE-DOSE-002", "CORE-COV-004")
-  )
+  for (case in benchmark_real_cases()) {
+    expect_setequal(flagged_checks(run_nmpk_checks(case$data)), case$flag)
+  }
 })
 
 test_that("each benchmark case is flagged by its checks and by no other", {

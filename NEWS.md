@@ -224,6 +224,10 @@
 * The package has a website, <https://pharmaverse.github.io/pmxdchk/>, with the
   function reference and a check reference built from the package. The browser
   demo moved to <https://pharmaverse.github.io/pmxdchk/demo/>.
+* New website page, "Benchmark": the constructed cases the checks are held to
+  (errors that must be flagged and study designs that must not), with the
+  result of the current package, a profile, the records, and a link to
+  comment on each case.
 * The report and the CSV exports can be downloaded in the browser demo; in
   Chrome and Edge the download failed with "File wasn't available on site".
 * Help pages render code and links; they showed the markdown source.

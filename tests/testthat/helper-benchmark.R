@@ -4,7 +4,9 @@
 # look like an error and are none.
 #
 # The datasets are constructed, not taken from a study. `about` says what
-# happened to the data in words a reviewer of the case can judge.
+# happened to the data in words a reviewer of the case can judge. The
+# benchmark page of the website (vignettes/articles/benchmark.Rmd) is built
+# from this file.
 
 # One oral dose and ten samples up to a week in each subject. Nothing to flag.
 bench_rich <- function(n = 30) {
@@ -70,8 +72,18 @@ bench_phenobarbital <- function() {
   bench_events(data, data.frame(WT = data$Wt))
 }
 
-bench_case <- function(id, about, data, flag = character(), rows = list()) {
-  list(id = id, about = about, data = data, flag = flag, rows = rows)
+# A case. `flag` names every check that must flag the dataset and `rows` the
+# records a check must flag, by check. The rest is for the reviewer: `subject`
+# to draw (none: all subjects), `changed` records to point out, `watch` checks
+# whose message is shown, and `review`, who confirmed the case and when.
+bench_case <- function(id, title, about, data, flag = character(),
+                       rows = list(), subject = NULL, changed = integer(),
+                       watch = flag, review = "Not reviewed") {
+  list(
+    id = id, title = title, about = about, data = data, flag = flag,
+    rows = rows, subject = subject, changed = changed, watch = watch,
+    review = review
+  )
 }
 
 benchmark_cases <- function() {
@@ -104,79 +116,148 @@ benchmark_cases <- function() {
 
   restart <- bench_crossover()
   reset <- bench_crossover(evid = 4)
+  second_start <- which(restart$OCC == 2 & restart$TIME == 0)
 
   list(
     bench_case(
-      "rich-washout",
-      "A rich single-dose study sampled for a week. No nominal time.",
-      rich
-    ),
-    bench_case(
-      "loading-dose",
-      "Every subject starts on a loading dose ten times the later doses.",
-      loading
-    ),
-    bench_case(
-      "dose-unit-error",
+      "rich-washout", "Rich sampling over a long washout",
       paste(
-        "One later dose of subject 7 is 1000 times the others. The sample",
-        "taken at that dose is flagged with it: per unit of dose it is low."
+        "A single-dose study sampled for a week, without a nominal time.",
+        "The last concentrations are thousands of times lower than the peak."
+      ),
+      rich,
+      watch = "CORE-OBS-005"
+    ),
+    bench_case(
+      "loading-dose", "Loading dose",
+      "Every subject starts on a loading dose ten times the later doses.",
+      loading,
+      subject = 1, changed = which(loading$AMT == 1000),
+      watch = "CORE-DOSE-002"
+    ),
+    bench_case(
+      "dose-unit-error", "Dose 1000 times too high",
+      paste(
+        "The third dose of subject 7 is 100000 instead of 100, as when",
+        "micrograms are entered for milligrams. Samples taken after that",
+        "dose are flagged with it: per unit of dose they are far too low."
       ),
       unit_dose,
       flag = c("CORE-DOSE-002", "CORE-OBS-005"),
-      rows = list("CORE-DOSE-002" = dose_row)
+      rows = list("CORE-DOSE-002" = dose_row),
+      subject = 7, changed = dose_row
     ),
     bench_case(
-      "weight-over-time",
-      "Weight was measured again late in the study in 8 of 30 subjects.",
-      weighed
+      "weight-over-time", "Weight measured again during the study",
+      paste(
+        "In 8 of 30 subjects the weight on the last two records is 2 kg",
+        "higher: it was measured again, and the dataset carries it as a",
+        "time-varying covariate."
+      ),
+      weighed,
+      subject = 1, changed = which(later),
+      watch = c("CORE-COV-001", "CORE-COV-006")
     ),
     bench_case(
-      "weight-typo",
+      "weight-typo", "Weight typed wrong on one record",
       "One record of subject 5 has a weight of 6.5 instead of 65.",
       weight_typo,
-      flag = "CORE-COV-001"
+      flag = "CORE-COV-001",
+      subject = 5, changed = typo_row
     ),
     bench_case(
-      "sparse-sampling",
-      "One or two samples per subject, as in routine monitoring.",
-      sparse
+      "sparse-sampling", "Sparse sampling",
+      paste(
+        "One sample in half of the subjects and two in the others, as in",
+        "routine therapeutic drug monitoring."
+      ),
+      sparse,
+      watch = "CORE-OBS-006"
     ),
     bench_case(
-      "single-sample-subject",
-      "Subject 5 of a rich study has one sample left.",
+      "single-sample-subject", "One subject with a single sample",
+      "Subject 5 of a richly sampled study has one sample left.",
       one_sample,
-      flag = "CORE-OBS-006"
+      flag = "CORE-OBS-006",
+      subject = 5
     ),
     bench_case(
-      "concentration-unit-error",
-      "One concentration of subject 7 is 1000 times too high.",
+      "concentration-unit-error", "Concentration 1000 times too high",
+      paste(
+        "The 4-hour concentration of subject 7 is 1000 times too high, as",
+        "when ng/mL is reported for ug/mL."
+      ),
       unit_conc,
       flag = "CORE-OBS-005",
-      rows = list("CORE-OBS-005" = conc_row)
+      rows = list("CORE-OBS-005" = conc_row),
+      subject = 7, changed = conc_row
     ),
     bench_case(
-      "clock-restart",
+      "clock-restart", "Clock restarts at a new occasion, no reset record",
       paste(
         "A crossover: TIME starts at zero again in the second occasion, on",
-        "an ordinary dose record. NONMEM needs a reset record there."
+        "an ordinary dose record (EVID 1). NONMEM stops at a TIME lower",
+        "than that of the record before, unless it is a reset record."
       ),
       restart,
       flag = "CORE-OCC-001",
-      rows = list(
-        "CORE-OCC-001" = which(restart$OCC == 2 & restart$EVID == 1)
-      )
+      rows = list("CORE-OCC-001" = second_start),
+      subject = 1, changed = second_start
     ),
     bench_case(
-      "clock-reset",
-      "The same crossover with a reset dose (EVID 4) opening occasion two.",
-      reset
+      "clock-reset", "Clock restarts on a reset record",
+      paste(
+        "The same crossover, with a reset dose (EVID 4) opening the second",
+        "occasion."
+      ),
+      reset,
+      subject = 1, changed = second_start,
+      watch = c("CORE-OCC-001", "CORE-TIME-002")
     ),
     bench_case(
-      "no-mdv",
-      "A dataset without MDV, as tools other than NONMEM write it.",
+      "no-mdv", "No MDV column",
+      paste(
+        "A dataset without MDV, as tools other than NONMEM write it. The",
+        "column is reported as missing and the other checks still run."
+      ),
       rich[names(rich) != "MDV"],
-      flag = "CORE-STRUCT-001"
+      flag = "CORE-STRUCT-001",
+      subject = 1
+    )
+  )
+}
+
+# Datasets of real studies with the flags that remain on them, each one
+# something a reviewer would look at.
+benchmark_real_cases <- function() {
+  list(
+    bench_case(
+      "quinidine", "Quinidine, routine clinical data",
+      paste(
+        "136 patients, 1 to 11 concentrations each (Verme et al. 1992, in",
+        "the nlme package). Two flags remain: one concentration a fifth of",
+        "the others at that time after the dose, and the age of 7 patients,",
+        "who grew a year older during follow-up. Before the rules were",
+        "revised, 46 patients were flagged for sparse sampling and 34 for a",
+        "weight that was measured more than once."
+      ),
+      bench_quinidine(),
+      flag = c("CORE-OBS-005", "CORE-COV-001"),
+      watch = c("CORE-OBS-005", "CORE-COV-001", "CORE-OBS-006")
+    ),
+    bench_case(
+      "phenobarbital", "Phenobarbital in neonates",
+      paste(
+        "59 neonates, a loading dose and maintenance doses, 1 to 6",
+        "concentrations each (Grasela and Donn 1985, in the nlme package).",
+        "Two flags remain: 5 later doses the size of a loading dose, and",
+        "the weight of the 2 heaviest neonates. Before the rules were",
+        "revised, 17 loading doses were flagged as outliers and 9 neonates",
+        "for sparse sampling."
+      ),
+      bench_phenobarbital(),
+      flag = c("CORE-DOSE-002", "CORE-COV-004"),
+      watch = c("CORE-DOSE-002", "CORE-COV-004", "CORE-OBS-006")
     )
   )
 }
