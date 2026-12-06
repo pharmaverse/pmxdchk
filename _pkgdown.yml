@@ -8,9 +8,12 @@ template:
 
 navbar:
   structure:
-    left: [intro, reference, articles, news, demo]
+    left: [intro, reference, articles, news, benchmark, demo]
     right: [search, github]
   components:
+    benchmark:
+      text: Benchmark
+      href: https://pharmaverse.github.io/pmxdchk/benchmark/
     demo:
       text: Live demo
       href: https://pharmaverse.github.io/pmxdchk/demo/

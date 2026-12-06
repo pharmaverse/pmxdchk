@@ -56,6 +56,10 @@ AGENTS.md
 # Shinylive export (built by dev/make_shinylive.R)
 /_shinylive/
 
+# Benchmark pages (built by dev/make_benchmark.R)
+/_benchmark/
+/reviews.json
+
 # pkgdown site (built by the pkgdown workflow)
 /_site/
 
