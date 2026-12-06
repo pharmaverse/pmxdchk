@@ -19,6 +19,14 @@
 
 No installation needed. The demo runs entirely in your browser (WebAssembly): data you load are not uploaded to any server. The first load takes about a minute. Click *Example with issues*, *Confirm mapping*, then *Run checks*.
 
+## Benchmark
+
+**<https://pharmaverse.github.io/pmxdchk/benchmark/>**
+
+The cases the checks are held to: small constructed datasets, each about one situation, with the result that is expected. Half of them are errors that must be flagged; the other half are study designs that look like an error and must not be flagged. Each case has a page with the data, the expected result, and what the current package says.
+
+The cases need the judgment of people who work with population PK data. [Review them here](https://pharmaverse.github.io/pmxdchk/benchmark/review/): three questions per case, about five minutes each.
+
 ## Installation
 
 ```r
