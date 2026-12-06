@@ -73,7 +73,7 @@ The package website is at **<https://pharmaverse.github.io/pmxdchk/>**:
 
 - [Get started](https://pharmaverse.github.io/pmxdchk/articles/pmxdchk.html) — the checks from a script, step by step.
 - [Check reference](https://pharmaverse.github.io/pmxdchk/articles/check-reference.html) — what each check flags and what to do about it, built from the package.
-- [Benchmark](https://pharmaverse.github.io/pmxdchk/articles/benchmark.html) — the cases the checks are held to, errors and study designs that look like errors, open for review.
+- [Benchmark](https://pharmaverse.github.io/pmxdchk/benchmark/) — the cases the checks are held to, errors and study designs that look like errors, each with a short [review](https://pharmaverse.github.io/pmxdchk/benchmark/review/) form.
 - [Function reference](https://pharmaverse.github.io/pmxdchk/reference/) and [changes](https://pharmaverse.github.io/pmxdchk/news/).
 
 ## Not yet available

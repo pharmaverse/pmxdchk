@@ -4,9 +4,9 @@
 # look like an error and are none.
 #
 # The datasets are constructed, not taken from a study. `about` says what
-# happened to the data in words a reviewer of the case can judge. The
-# benchmark page of the website (vignettes/articles/benchmark.Rmd) is built
-# from this file.
+# happened to the data in words a reviewer of the case can judge. The script
+# dev/make_benchmark.R builds the benchmark pages of the website from this
+# file.
 
 # One oral dose and ten samples up to a week in each subject. Nothing to flag.
 bench_rich <- function(n = 30) {
@@ -74,15 +74,14 @@ bench_phenobarbital <- function() {
 
 # A case. `flag` names every check that must flag the dataset and `rows` the
 # records a check must flag, by check. The rest is for the reviewer: `subject`
-# to draw (none: all subjects), `changed` records to point out, `watch` checks
-# whose message is shown, and `review`, who confirmed the case and when.
+# to draw (none: all subjects), `changed` records to point out, and `watch`
+# checks whose message is shown.
 bench_case <- function(id, title, about, data, flag = character(),
                        rows = list(), subject = NULL, changed = integer(),
-                       watch = flag, review = "Not reviewed") {
+                       watch = flag) {
   list(
     id = id, title = title, about = about, data = data, flag = flag,
-    rows = rows, subject = subject, changed = changed, watch = watch,
-    review = review
+    rows = rows, subject = subject, changed = changed, watch = watch
   )
 }
 

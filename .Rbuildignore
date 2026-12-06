@@ -14,6 +14,8 @@ $run_dev.*
 \.gitkeep$
 ^\.lintr$
 ^_shinylive$
+^_benchmark$
+^reviews\.json$
 ^_pkgdown\.yml$
 ^_site$
 ^pkgdown$
