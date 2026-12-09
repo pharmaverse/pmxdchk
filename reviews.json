@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Review: duplicate-row",
+    "body": "Review of the [duplicate-row](https://pharmaverse.github.io/pmxdchk/benchmark/duplicate-row.html) benchmark case.\r\n\r\n| Question | Answer |\r\n| --- | --- |\r\n| **Situation:** Would you agree that this situation occurs in real population PK data? | Agree |\r\n| **Dataset:** Would you agree that the dataset shows the situation as it would look in practice? | Agree |\r\n| **Expected result:** Would you agree that these checks should flag it, and no others? | Agree |\r\n| **Overall** | Approve |\r\n\r\n### Comments\r\n\r\nNone.\r\n",
+    "createdAt": "2026-12-09T19:54:28Z",
+    "url": "https://github.com/pharmaverse/pmxdchk/discussions/24",
+    "login": "LarsaLi"
+  },
+  {
+    "title": "Review: rich-washout",
+    "body": "Review of the [rich-washout](https://pharmaverse.github.io/pmxdchk/benchmark/rich-washout.html) benchmark case.\r\n\r\n| Question | Answer |\r\n| --- | --- |\r\n| **Situation:** Would you agree that this situation occurs in real population PK data? | Agree |\r\n| **Dataset:** Would you agree that the dataset shows the situation as it would look in practice? | Agree |\r\n| **Expected result:** Would you agree that no check should flag this dataset? | Agree |\r\n| **Overall** | Approve |\r\n\r\n### Comments\r\n\r\nNone.\r\n",
+    "createdAt": "2026-12-09T19:39:23Z",
+    "url": "https://github.com/pharmaverse/pmxdchk/discussions/23",
+    "login": "LarsaLi"
+  }
+]
