@@ -232,6 +232,9 @@
   passes when two reviewers approve it and nobody disagrees. Every check of
   the checklist has at least one case that it must flag: 78 cases in all,
   two of them known gaps that state a result the package does not give yet.
+  A case page lists its published reviews. A case that is reworked gets a new
+  version: its earlier reviews no longer count, and the review queue offers
+  it to its earlier reviewers first.
 * The report and the CSV exports can be downloaded in the browser demo; in
   Chrome and Edge the download failed with "File wasn't available on site".
 * Help pages render code and links; they showed the markdown source.
