@@ -58,7 +58,6 @@ AGENTS.md
 
 # Benchmark pages (built by dev/make_benchmark.R)
 /_benchmark/
-/reviews.json
 
 # pkgdown site (built by the pkgdown workflow)
 /_site/

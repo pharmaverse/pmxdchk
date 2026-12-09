@@ -3,21 +3,31 @@
 ## case, and the review queue.
 ##
 ## Usage, from the package root:
-##   Rscript dev/make_benchmark.R [output_dir] [reviews.json]
+##   Rscript dev/make_benchmark.R [output_dir] [reviews_url]
 ## Preview:  httpuv::runStaticServer("_benchmark")
 ##
 ## The cases are those of the test suite (tests/testthat/helper-benchmark.R
 ## and helper-benchmark-cases.R), one or more for every check of the
 ## checklist, and each page shows what the installed package makes of its
-## case. A review
-## is a GitHub discussion titled "Review: <case>", written by the form of the
-## page. Reading discussions needs a token, so the site workflow saves them
-## to reviews.json before it runs this script; without that file every case
-## is shown as not reviewed.
+## case.
+##
+## A review is a GitHub discussion titled "Review: <case>", written by the
+## form of the page. The pages are built without the reviews: the workflow
+## benchmark-reviews.yml saves them to a file on the branch benchmark-reviews
+## whenever one is published, and the pages read that file in the browser
+## (dev/benchmark/status.js). So a review shows without the website being
+## built again.
 
 args <- commandArgs(trailingOnly = TRUE)
 out <- if (length(args) > 0) args[1] else "_benchmark"
-reviews_file <- if (length(args) > 1) args[2] else "reviews.json"
+reviews_url <- if (length(args) > 1) {
+  args[2]
+} else {
+  paste0(
+    "https://raw.githubusercontent.com/pharmaverse/pmxdchk/",
+    "benchmark-reviews/reviews.json"
+  )
+}
 
 library(pmxdchk)
 library(htmltools)
@@ -35,72 +45,7 @@ domains <- c(
   integrated = "Pooled studies", readiness = "Modeling readiness"
 )
 
-# ---- Reviews ---------------------------------------------------------------
-
-# One row per published review: the case and the version of it that was
-# reviewed (1 when the review does not say), who wrote it, and the decision its
-# Overall row states. Anything else in a discussion is left unread.
-read_reviews <- function(file) {
-  empty <- data.frame(
-    case = character(), version = integer(), reviewer = character(),
-    decision = character(), created = character(), url = character()
-  )
-  if (!file.exists(file)) {
-    return(empty)
-  }
-  pages <- jsonlite::fromJSON(file, simplifyVector = FALSE)
-  if (!is.null(pages$data)) {
-    pages <- list(pages)
-  }
-  nodes <- unlist(
-    lapply(pages, function(page) page$data$repository$discussions$nodes),
-    recursive = FALSE
-  )
-  rows <- lapply(nodes, function(node) {
-    case <- regmatches(
-      node$title, regexec("^Review: ([a-z0-9-]+)$", node$title)
-    )[[1]][2]
-    decision <- regmatches(node$body, regexec(
-      "\\| \\*\\*Overall\\*\\* \\| (Approve|Not approve) \\|", node$body
-    ))[[1]][2]
-    version <- regmatches(node$body, regexec(
-      "benchmark case, version ([0-9]+)\\.", node$body
-    ))[[1]][2]
-    login <- node$author$login
-    if (is.na(case) || is.na(decision) || is.null(login) ||
-      !startsWith(node$url, paste0(repository, "/discussions/"))) {
-      return(NULL)
-    }
-    data.frame(
-      case = case, version = if (is.na(version)) 1L else as.integer(version),
-      reviewer = login, decision = decision,
-      created = node$createdAt, url = node$url
-    )
-  })
-  rbind(empty, do.call(rbind, rows))
-}
-
-# A case passes when enough reviewers approve it and nobody disagrees. The
-# latest review of each reviewer is the one that counts, and only reviews of
-# the current version of the case: a case that was reworked is reviewed again.
-case_status <- function(reviews) {
-  if (nrow(reviews) == 0) {
-    return("Not reviewed")
-  }
-  reviews <- reviews[order(reviews$created, decreasing = TRUE), ]
-  latest <- reviews[!duplicated(tolower(reviews$reviewer)), ]
-  if (any(latest$decision == "Not approve")) {
-    "Needs rework"
-  } else if (nrow(latest) >= required_reviews) {
-    "Approved"
-  } else {
-    "In review"
-  }
-}
-
 # ---- Cases -----------------------------------------------------------------
-
-reviews <- read_reviews(reviews_file)
 
 run_case <- function(case, under_review = TRUE) {
   findings <- run_nmpk_checks(case$data, dataset = case$id)
@@ -113,9 +58,6 @@ run_case <- function(case, under_review = TRUE) {
     }, logical(1)
   ))
   case$under_review <- under_review
-  case$reviews <- reviews[reviews$case == case$id, ]
-  case$current <- case$reviews[case$reviews$version == case$version, ]
-  case$status <- if (under_review) case_status(case$current) else "Real data"
   case
 }
 cases <- c(
@@ -128,6 +70,10 @@ under_review <- Filter(function(case) case$under_review, cases)
 
 chip <- function(text) {
   tags$span(class = paste("chip", gsub(" ", "-", tolower(text))), text)
+}
+# The review status of a case, which the browser fills in.
+status_chip <- function(case) {
+  tags$span(class = "chip", `data-status` = case$id, "…")
 }
 kind <- function(case) {
   if (!case$under_review) {
@@ -175,6 +121,7 @@ page <- function(title, ..., depth = 0, scripts = NULL) {
     tags$link(rel = "stylesheet", href = paste0(up, "style.css"))
   )
   body <- tags$body(
+    `data-root` = up,
     tags$header(
       class = "top",
       tags$span(
@@ -192,7 +139,9 @@ page <- function(title, ..., depth = 0, scripts = NULL) {
       )
     ),
     ...,
-    lapply(scripts, function(src) tags$script(src = paste0(up, src)))
+    lapply(c("status.js", scripts), function(src) {
+      tags$script(src = paste0(up, src))
+    })
   )
   list(head = head, body = body)
 }
@@ -283,43 +232,6 @@ case_outcome <- function(case) {
 
 # The names of the inputs must not be those of a property of the form: an
 # input named "dataset" would hide the data attributes from the script.
-# The published reviews of a case, latest first. A review of an earlier
-# version of the case no longer counts and says so.
-case_reviews <- function(case) {
-  mine <- case$reviews[order(case$reviews$created, decreasing = TRUE), ]
-  tagList(
-    tags$table(
-      tags$thead(tags$tr(
-        tags$th("Reviewer"), tags$th("Decision"), tags$th("Date"),
-        tags$th("Review")
-      )),
-      tags$tbody(lapply(seq_len(nrow(mine)), function(i) {
-        earlier <- mine$version[i] != case$version
-        tags$tr(
-          tags$td(mine$reviewer[i]),
-          tags$td(
-            mine$decision[i],
-            if (earlier) {
-              tags$span(
-                class = "small", paste0(" (version ", mine$version[i], ")")
-              )
-            }
-          ),
-          tags$td(substr(mine$created[i], 1, 10)),
-          tags$td(tags$a(href = mine$url[i], "Discussion"))
-        )
-      }))
-    ),
-    if (any(mine$version != case$version)) {
-      tags$p(
-        class = "small",
-        "The case was reworked after the reviews of an earlier version.",
-        "They are kept and do not count for its status."
-      )
-    }
-  )
-}
-
 checklist_item <- function(id) {
   item <- catalogue[match(id, catalogue$check_id), ]
   tagList(
@@ -408,7 +320,6 @@ review_form <- function(case) {
 }
 
 case_page <- function(case) {
-  n_reviews <- nrow(case$reviews)
   page(
     case$title,
     tags$section(
@@ -456,9 +367,11 @@ case_page <- function(case) {
       },
       tags$section(
         class = "panel", id = "summary",
-        tags$h2("Summary", chip(case$status)),
+        tags$h2("Summary", if (case$under_review) status_chip(case)),
         tags$p(case$about),
-        if (n_reviews > 0) case_reviews(case)
+        if (case$under_review) {
+          tags$div(id = "case-reviews", `data-case` = case$id)
+        }
       ),
       tags$section(
         class = "panel", id = "checklist",
@@ -539,7 +452,7 @@ case_table <- function(cases, up = "") {
         tags$td(tags$a(href = paste0(up, case$id, ".html"), case$title)),
         tags$td(kind_chip(case)),
         tags$td(verdict_chip(case)),
-        tags$td(if (case$under_review) chip(case$status))
+        tags$td(if (case$under_review) status_chip(case))
       )
     }))
   )
@@ -559,7 +472,7 @@ domain_table <- function(domain) {
         tags$td(tags$a(href = paste0(case$id, ".html"), case$title)),
         tags$td(kind_chip(case)),
         tags$td(verdict_chip(case)),
-        tags$td(chip(case$status))
+        tags$td(status_chip(case))
       )
     })
   })
@@ -600,7 +513,10 @@ coverage_table <- function() {
 unlink(out, recursive = TRUE)
 dir.create(out, recursive = TRUE)
 file.copy(
-  file.path("dev", "benchmark", c("style.css", "review.js", "queue.js")), out
+  file.path(
+    "dev", "benchmark", c("style.css", "status.js", "review.js", "queue.js")
+  ),
+  out
 )
 
 for (case in cases) {
@@ -688,22 +604,19 @@ write_page(page(
   )
 ), "index.html")
 
-latest <- reviews[order(reviews$created, decreasing = TRUE), ]
-reviewers <- lapply(
-  split(reviews, tolower(reviews$reviewer)),
-  function(mine) {
-    tags$tr(
-      tags$td(tags$a(
-        href = paste0("https://github.com/", mine$reviewer[1]),
-        mine$reviewer[1]
-      )),
-      tags$td(length(unique(mine$case))), tags$td(nrow(mine)),
-      tags$td(sum(mine$decision == "Approve")),
-      tags$td(sum(mine$decision == "Not approve"))
-    )
-  }
+# What the browser needs to work out the status of the cases.
+jsonlite::write_json(
+  list(
+    repository = repository, reviews = reviews_url,
+    required = required_reviews,
+    cases = lapply(under_review, function(case) {
+      list(id = case$id, version = case$version)
+    })
+  ),
+  file.path(out, "cases.json"),
+  auto_unbox = TRUE
 )
-statuses <- vapply(under_review, function(case) case$status, character(1))
+
 write_page(page(
   "Benchmark review",
   depth = 1,
@@ -716,7 +629,8 @@ write_page(page(
         c("Approved", "Needs rework", "In review", "Not reviewed"),
         function(status) {
           tags$div(
-            class = "stat", tags$b(sum(statuses == status)), tags$span(status)
+            class = "stat", tags$b(`data-count` = status, "…"),
+            tags$span(status)
           )
         }
       )
@@ -768,9 +682,8 @@ write_page(page(
         tags$code("Review: <case>"), " in the ",
         tags$a(href = paste0(repository, "/discussions"), "Discussions"),
         " of the repository. A case passes when ", required_reviews,
-        " reviewers approve it and nobody disagrees. The status below is",
-        "read from the discussions each time the website is built, a few",
-        "minutes after a review is published."
+        " reviewers approve it and nobody disagrees. A review shows in the",
+        "status below a few minutes after it is published."
       ),
       tags$h2("After a review"),
       tags$p(
@@ -786,17 +699,7 @@ write_page(page(
     tags$section(
       class = "panel",
       tags$h2("Reviewers"),
-      if (length(reviewers) == 0) {
-        tags$p(class = "small", "No review has been published yet.")
-      } else {
-        tags$table(
-          tags$thead(tags$tr(
-            tags$th("Reviewer"), tags$th("Cases reviewed"),
-            tags$th("Reviews"), tags$th("Approve"), tags$th("Not approve")
-          )),
-          tags$tbody(reviewers)
-        )
-      }
+      tags$div(id = "reviewers")
     ),
     tags$section(
       class = "panel",
@@ -806,16 +709,6 @@ write_page(page(
   )
 ), "review", "index.html")
 
-queue <- lapply(under_review, function(case) {
-  list(
-    id = case$id, version = case$version, status = case$status,
-    reviewers = as.list(unique(tolower(case$current$reviewer))),
-    earlier = as.list(setdiff(
-      unique(tolower(case$reviews$reviewer)),
-      tolower(case$current$reviewer)
-    ))
-  )
-})
 write_page(page(
   "Next case",
   depth = 2,
@@ -842,14 +735,7 @@ write_page(page(
       tags$noscript("The review queue needs JavaScript.")
     )
   ),
-  tags$script(
-    id = "queue-data", type = "application/json",
-    HTML(jsonlite::toJSON(queue, auto_unbox = TRUE))
-  ),
   scripts = "queue.js"
 ), "review", "next", "index.html")
 
-message(
-  length(cases), " cases, ", nrow(reviews), " published reviews: ",
-  normalizePath(out)
-)
+message(length(cases), " cases: ", normalizePath(out))
