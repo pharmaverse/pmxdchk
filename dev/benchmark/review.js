@@ -13,8 +13,10 @@
   // the title only and the text is shown here to paste.
   const LINK_LIMIT = 8000;
   const name = form.dataset.benchmark;
+  const version = form.dataset.version;
   const draftKey = "pmxdchk-benchmark-review:" + name;
-  const doneKey = "pmxdchk-benchmark-reviewed:" + name;
+  // What was reviewed is kept by version: a reworked case is offered again.
+  const doneKey = "pmxdchk-benchmark-reviewed:" + name + "@" + version;
   const questions = Array.from(form.querySelectorAll(".review-question"));
   const comments = form.elements.comments;
   const feedback = form.querySelector(".review-feedback");
@@ -67,7 +69,8 @@
         answer(q) + " |";
     });
     return [
-      "Review of the [" + name + "](" + page + ") benchmark case.",
+      "Review of the [" + name + "](" + page + ") benchmark case, version " +
+        version + ".",
       "",
       "| Question | Answer |",
       "| --- | --- |",

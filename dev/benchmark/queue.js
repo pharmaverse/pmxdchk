@@ -3,7 +3,8 @@
 // The review queue: sends the reviewer to the next case that still needs
 // reviews and that they have not reviewed or skipped. What was done is kept
 // in this browser; a GitHub username, asked for once, also leaves out the
-// cases whose published reviews are theirs.
+// cases whose published reviews are theirs. A case that was reworked since
+// their review comes first.
 (() => {
   const queue = JSON.parse(document.getElementById("queue-data").textContent);
   const box = document.querySelector(".queue");
@@ -19,10 +20,14 @@
     const user = (read(userKey) || "").toLowerCase();
     const start = queue.findIndex((item) => item.id === after) + 1;
     const order = queue.slice(start).concat(queue.slice(0, start));
-    const next = order.find((item) => {
-      return item.status !== "Approved" && !read(doneKey + item.id) &&
+    // Marks written before cases had versions are those of version 1.
+    const done = (item) => read(doneKey + item.id + "@" + item.version) ||
+      (item.version === 1 && read(doneKey + item.id));
+    const open = order.filter((item) => {
+      return item.status !== "Approved" && !done(item) &&
         !item.reviewers.includes(user);
     });
+    const next = open.find((item) => item.earlier.includes(user)) || open[0];
     if (next) {
       window.location.replace("../../" + next.id + ".html#your-review");
       return;

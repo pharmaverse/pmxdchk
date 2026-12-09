@@ -172,14 +172,16 @@ bench_exclusion <- function() {
 # must flag, by check. `gap` says what the package does not do yet, for a case
 # whose expected result it does not give. The rest is for the reviewer:
 # `subject` to draw (none: all subjects), `changed` records to point out, and
-# `watch` checks whose message is shown.
+# `watch` checks whose message is shown. `version` goes up by one when a case
+# is reworked after a review: its earlier reviews then no longer count, and it
+# is offered for review again.
 bench_case <- function(id, check, title, about, data, flag = character(),
                        rows = list(), subject = NULL, changed = integer(),
-                       watch = union(check, flag), gap = NULL) {
+                       watch = union(check, flag), gap = NULL, version = 1) {
   list(
     id = id, check = check, title = title, about = about, data = data,
     flag = flag, rows = rows, subject = subject, changed = changed,
-    watch = watch, gap = gap
+    watch = watch, gap = gap, version = version
   )
 }
 

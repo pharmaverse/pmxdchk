@@ -37,12 +37,13 @@ domains <- c(
 
 # ---- Reviews ---------------------------------------------------------------
 
-# One row per published review: the case, who wrote it, and the decision its
+# One row per published review: the case and the version of it that was
+# reviewed (1 when the review does not say), who wrote it, and the decision its
 # Overall row states. Anything else in a discussion is left unread.
 read_reviews <- function(file) {
   empty <- data.frame(
-    case = character(), reviewer = character(), decision = character(),
-    created = character(), url = character()
+    case = character(), version = integer(), reviewer = character(),
+    decision = character(), created = character(), url = character()
   )
   if (!file.exists(file)) {
     return(empty)
@@ -62,13 +63,17 @@ read_reviews <- function(file) {
     decision <- regmatches(node$body, regexec(
       "\\| \\*\\*Overall\\*\\* \\| (Approve|Not approve) \\|", node$body
     ))[[1]][2]
+    version <- regmatches(node$body, regexec(
+      "benchmark case, version ([0-9]+)\\.", node$body
+    ))[[1]][2]
     login <- node$author$login
     if (is.na(case) || is.na(decision) || is.null(login) ||
       !startsWith(node$url, paste0(repository, "/discussions/"))) {
       return(NULL)
     }
     data.frame(
-      case = case, reviewer = login, decision = decision,
+      case = case, version = if (is.na(version)) 1L else as.integer(version),
+      reviewer = login, decision = decision,
       created = node$createdAt, url = node$url
     )
   })
@@ -76,7 +81,8 @@ read_reviews <- function(file) {
 }
 
 # A case passes when enough reviewers approve it and nobody disagrees. The
-# latest review of each reviewer is the one that counts.
+# latest review of each reviewer is the one that counts, and only reviews of
+# the current version of the case: a case that was reworked is reviewed again.
 case_status <- function(reviews) {
   if (nrow(reviews) == 0) {
     return("Not reviewed")
@@ -108,7 +114,8 @@ run_case <- function(case, under_review = TRUE) {
   ))
   case$under_review <- under_review
   case$reviews <- reviews[reviews$case == case$id, ]
-  case$status <- if (under_review) case_status(case$reviews) else "Real data"
+  case$current <- case$reviews[case$reviews$version == case$version, ]
+  case$status <- if (under_review) case_status(case$current) else "Real data"
   case
 }
 cases <- c(
@@ -276,6 +283,43 @@ case_outcome <- function(case) {
 
 # The names of the inputs must not be those of a property of the form: an
 # input named "dataset" would hide the data attributes from the script.
+# The published reviews of a case, latest first. A review of an earlier
+# version of the case no longer counts and says so.
+case_reviews <- function(case) {
+  mine <- case$reviews[order(case$reviews$created, decreasing = TRUE), ]
+  tagList(
+    tags$table(
+      tags$thead(tags$tr(
+        tags$th("Reviewer"), tags$th("Decision"), tags$th("Date"),
+        tags$th("Review")
+      )),
+      tags$tbody(lapply(seq_len(nrow(mine)), function(i) {
+        earlier <- mine$version[i] != case$version
+        tags$tr(
+          tags$td(mine$reviewer[i]),
+          tags$td(
+            mine$decision[i],
+            if (earlier) {
+              tags$span(
+                class = "small", paste0(" (version ", mine$version[i], ")")
+              )
+            }
+          ),
+          tags$td(substr(mine$created[i], 1, 10)),
+          tags$td(tags$a(href = mine$url[i], "Discussion"))
+        )
+      }))
+    ),
+    if (any(mine$version != case$version)) {
+      tags$p(
+        class = "small",
+        "The case was reworked after the reviews of an earlier version.",
+        "They are kept and do not count for its status."
+      )
+    }
+  )
+}
+
 checklist_item <- function(id) {
   item <- catalogue[match(id, catalogue$check_id), ]
   tagList(
@@ -307,7 +351,7 @@ question <- function(name, label, anchor, prompt) {
 review_form <- function(case) {
   tags$form(
     class = "review-form", hidden = NA, novalidate = NA,
-    `data-benchmark` = case$id,
+    `data-benchmark` = case$id, `data-version` = case$version,
     `data-review-url` = paste0(repository, "/discussions/new?category=general"),
     `data-next-url` = paste0("review/next/?after=", case$id),
     question(
@@ -344,7 +388,9 @@ review_form <- function(case) {
       "Drafts save automatically in this browser. Submitting opens GitHub",
       "with your review filled in and moves this page to the next case. On",
       "GitHub, select Start discussion to publish the review under your",
-      "account. Skip a case you cannot judge."
+      "account, then close that browser tab. Leave the discussion itself",
+      "open: it is where the case is talked about. Skip a case you cannot",
+      "judge."
     ),
     tags$p(class = "review-feedback", hidden = NA),
     tags$div(
@@ -368,7 +414,10 @@ case_page <- function(case) {
     tags$section(
       class = "hero",
       tags$div(
-        tags$div(class = "tag", kind(case)),
+        tags$div(
+          class = "tag", kind(case),
+          if (case$version > 1) paste0(" \u00b7 version ", case$version)
+        ),
         tags$h1(case$title)
       ),
       tags$div(
@@ -409,21 +458,7 @@ case_page <- function(case) {
         class = "panel", id = "summary",
         tags$h2("Summary", chip(case$status)),
         tags$p(case$about),
-        if (n_reviews > 0) {
-          tags$p(
-            class = "small",
-            tags$a(
-              href = paste0(
-                repository, "/discussions?discussions_q=",
-                utils::URLencode(
-                  paste0("\"Review: ", case$id, "\""),
-                  reserved = TRUE
-                )
-              ),
-              paste(n_reviews, "published review(s)")
-            )
-          )
-        }
+        if (n_reviews > 0) case_reviews(case)
       ),
       tags$section(
         class = "panel", id = "checklist",
@@ -723,7 +758,8 @@ write_page(page(
         ),
         tags$li(
           "Select Submit and next. In the GitHub tab, select Start",
-          "discussion, then close the tab."
+          "discussion, then close that browser tab. Leave the discussion",
+          "itself open."
         ),
         tags$li("Select Skip for a case you cannot judge.")
       ),
@@ -732,10 +768,19 @@ write_page(page(
         tags$code("Review: <case>"), " in the ",
         tags$a(href = paste0(repository, "/discussions"), "Discussions"),
         " of the repository. A case passes when ", required_reviews,
-        " reviewers approve it and nobody disagrees. A case that a reviewer",
-        "does not approve is reworked, and the reviewer is asked to look at",
-        "it again. The status below is read from the discussions each time",
-        "the website is built."
+        " reviewers approve it and nobody disagrees. The status below is",
+        "read from the discussions each time the website is built, a few",
+        "minutes after a review is published."
+      ),
+      tags$h2("After a review"),
+      tags$p(
+        "The discussion of a review stays open, and the case is talked",
+        "about there. A case that a reviewer does not approve is reworked",
+        "and gets a new version. Its earlier reviews are kept and no longer",
+        "count, and Start reviewing offers the new version to its earlier",
+        "reviewers first. To change your mind about a case that was not",
+        "reworked, open it from the status table and submit the form again:",
+        "your latest review is the one that counts."
       )
     ),
     tags$section(
@@ -763,8 +808,12 @@ write_page(page(
 
 queue <- lapply(under_review, function(case) {
   list(
-    id = case$id, status = case$status,
-    reviewers = as.list(unique(tolower(case$reviews$reviewer)))
+    id = case$id, version = case$version, status = case$status,
+    reviewers = as.list(unique(tolower(case$current$reviewer))),
+    earlier = as.list(setdiff(
+      unique(tolower(case$reviews$reviewer)),
+      tolower(case$current$reviewer)
+    ))
   )
 })
 write_page(page(
