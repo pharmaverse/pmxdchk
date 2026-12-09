@@ -1,0 +1,69 @@
+on:
+  discussion:
+    types: [created, edited, deleted]
+  push:
+    branches: [main]
+    paths: [.github/workflows/benchmark-reviews.yml]
+  workflow_dispatch:
+
+name: benchmark-reviews
+
+# Saves the published benchmark reviews to reviews.json on the branch
+# benchmark-reviews, where the benchmark pages of the website read them in
+# the browser. Reading discussions needs a token, so the pages cannot ask
+# GitHub themselves. A review is a discussion titled "Review: <case>"; its
+# title, text, date, address, and author are saved, and nothing else of the
+# repository's discussions. The branch holds that one file in one commit,
+# which every run replaces.
+
+permissions: {}
+
+concurrency:
+  group: benchmark-reviews
+  cancel-in-progress: false
+
+jobs:
+  save:
+    if: >-
+      github.event_name != 'discussion' ||
+      startsWith(github.event.discussion.title, 'Review: ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      discussions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # The discussions go from the API to a file and from there to jq: no
+      # part of a review reaches the shell.
+      - name: Read the reviews
+        run: |
+          gh api graphql --paginate --slurp -F owner='{owner}' -F name='{repo}' -f query='
+            query($owner: String!, $name: String!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                discussions(first: 100, after: $endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { title body createdAt url author { login } }
+                }
+              }
+            }' > discussions.json
+          mkdir out
+          jq '[.[].data.repository.discussions.nodes[]
+               | select(.title | startswith("Review: "))
+               | {title, body, createdAt, url, login: .author.login}]' \
+            discussions.json > out/reviews.json
+          jq length out/reviews.json
+
+      - name: Replace the file on the branch
+        working-directory: out
+        run: |
+          git init --quiet --initial-branch=benchmark-reviews
+          git add reviews.json
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet --message 'Save the published benchmark reviews'
+          git push --quiet --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" \
+            benchmark-reviews

@@ -235,6 +235,9 @@
   A case page lists its published reviews. A case that is reworked gets a new
   version: its earlier reviews no longer count, and the review queue offers
   it to its earlier reviewers first.
+  The pages read the reviews in the browser, from a file that a small
+  workflow saves when a review is published, so a review shows within
+  minutes and the website is not built again for it.
 * The report and the CSV exports can be downloaded in the browser demo; in
   Chrome and Edge the download failed with "File wasn't available on site".
 * Help pages render code and links; they showed the markdown source.

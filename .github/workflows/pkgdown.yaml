@@ -3,9 +3,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # A published benchmark review changes the status the benchmark pages show.
-  discussion:
-    types: [created, edited, deleted]
 
 name: pkgdown
 
@@ -21,9 +18,6 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      github.event_name != 'discussion' ||
-      startsWith(github.event.discussion.title, 'Review: ')
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -51,25 +45,10 @@ jobs:
       - name: Export the demo
         run: Rscript dev/make_shinylive.R _site/demo
 
-      # Reading discussions needs a token, so the pages cannot ask GitHub
-      # themselves. The script reads only the title, the author, and the
-      # decision of a review.
-      - name: Fetch the published benchmark reviews
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api graphql --paginate --slurp -F owner='{owner}' -F name='{repo}' -f query='
-            query($owner: String!, $name: String!, $endCursor: String) {
-              repository(owner: $owner, name: $name) {
-                discussions(first: 100, after: $endCursor) {
-                  pageInfo { hasNextPage endCursor }
-                  nodes { title body createdAt url author { login } }
-                }
-              }
-            }' > reviews.json
-
+      # The pages read the published reviews in the browser, from the file
+      # that benchmark-reviews.yml keeps on the branch benchmark-reviews.
       - name: Build the benchmark pages
-        run: Rscript dev/make_benchmark.R _site/benchmark reviews.json
+        run: Rscript dev/make_benchmark.R _site/benchmark
 
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
