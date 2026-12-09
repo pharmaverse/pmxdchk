@@ -121,9 +121,10 @@ check_obs_outliers <- function(data, thresholds) {
   grp <- obs_group(data)
   if (by_time) {
     grp <- paste(grp, data$NTIME)
-  } else if (by_tad) {
-    band <- ifelse(since$time > 0, round(log2(since$time)), -Inf)
-    grp <- paste(grp, since$first, band)
+  } else {
+    elapsed <- if (by_tad) since$time else data$TIME
+    band <- ifelse(elapsed > 0, round(log2(elapsed)), -Inf)
+    grp <- paste(grp, if (by_tad) since$first, band)
   }
   groups <- split(obs, grp[obs])
   groups <- groups[lengths(groups) >= thresholds$outlier_min_n]
@@ -143,6 +144,8 @@ check_obs_outliers <- function(data, thresholds) {
       "their nominal time point"
     } else if (by_tad) {
       "observations at a similar time after dose"
+    } else if ("TIME" %in% names(data)) {
+      "observations at a similar time"
     } else {
       "the dataset"
     }
@@ -353,7 +356,8 @@ register_observations_checks <- function() {
       "outlier cutoff (robust |z|) from the group median. When no nominal ",
       "time is mapped, observations are grouped by the time since the ",
       "subject's latest dose instead, in bands that each span a twofold ",
-      "range, separately after a first dose and after later doses. ",
+      "range, separately after a first dose and after later doses; ",
+      "without a usable dose record, by TIME in the same bands. ",
       "Groups smaller than the minimum group size are not ",
       "assessed. Concentrations are first ",
       "divided by the amount of the subject's most recent dose, so that ",

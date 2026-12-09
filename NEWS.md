@@ -113,8 +113,9 @@
   (CORE-TIME-002).
 * CORE-OBS-005 without a nominal time compares concentrations at a similar
   time after the latest dose, instead of all concentrations of an analyte
-  with one another, which flagged trough samples. It skips when no group of
-  observations is large enough to assess.
+  with one another, which flagged trough samples. Without a usable dose
+  record it compares concentrations at a similar `TIME`. It skips when no
+  group of observations is large enough to assess.
 * CORE-OCC-001 reports a `TIME` that starts again at a new occasion as that:
   one record for each restart that is not a reset record (`EVID` 3 or 4),
   instead of every record of the later occasion.
@@ -228,7 +229,9 @@
   checks are held to (errors that must be flagged and study designs that must
   not), with the result of the current package, a profile, the records, and a
   review form. A review is published as a GitHub discussion, and a case
-  passes when two reviewers approve it and nobody disagrees.
+  passes when two reviewers approve it and nobody disagrees. Every check of
+  the checklist has at least one case that it must flag: 78 cases in all,
+  two of them known gaps that state a result the package does not give yet.
 * The report and the CSV exports can be downloaded in the browser demo; in
   Chrome and Edge the download failed with "File wasn't available on site".
 * Help pages render code and links; they showed the markdown source.

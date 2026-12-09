@@ -6,8 +6,10 @@
 ##   Rscript dev/make_benchmark.R [output_dir] [reviews.json]
 ## Preview:  httpuv::runStaticServer("_benchmark")
 ##
-## The cases are those of the test suite (tests/testthat/helper-benchmark.R),
-## and each page shows what the installed package makes of its case. A review
+## The cases are those of the test suite (tests/testthat/helper-benchmark.R
+## and helper-benchmark-cases.R), one or more for every check of the
+## checklist, and each page shows what the installed package makes of its
+## case. A review
 ## is a GitHub discussion titled "Review: <case>", written by the form of the
 ## page. Reading discussions needs a token, so the site workflow saves them
 ## to reviews.json before it runs this script; without that file every case
@@ -20,11 +22,18 @@ reviews_file <- if (length(args) > 1) args[2] else "reviews.json"
 library(pmxdchk)
 library(htmltools)
 source(file.path("tests", "testthat", "helper-benchmark.R"))
+source(file.path("tests", "testthat", "helper-benchmark-cases.R"))
 
 repository <- "https://github.com/pharmaverse/pmxdchk"
 site <- "https://pharmaverse.github.io/pmxdchk/"
 required_reviews <- 2
 catalogue <- check_catalogue()
+domains <- c(
+  structure = "Dataset structure", time = "Time", dosing = "Dosing",
+  observations = "Observations", covariates = "Covariates",
+  compartment = "Compartment and analyte", occasion = "Occasion",
+  integrated = "Pooled studies", readiness = "Modeling readiness"
+)
 
 # ---- Reviews ---------------------------------------------------------------
 
@@ -130,8 +139,17 @@ kind_chip <- function(case) {
     kind(case)
   )
 }
+verdict <- function(case) {
+  if (case$as_expected) {
+    "As expected"
+  } else if (!is.null(case$gap)) {
+    "Known gap"
+  } else {
+    "Differs"
+  }
+}
 verdict_chip <- function(case) {
-  chip(if (case$as_expected) "As expected" else "Differs")
+  chip(verdict(case))
 }
 check_label <- function(id) {
   tagList(tags$code(id), " ", catalogue$title[match(id, catalogue$check_id)])
@@ -258,6 +276,18 @@ case_outcome <- function(case) {
 
 # The names of the inputs must not be those of a property of the form: an
 # input named "dataset" would hide the data attributes from the script.
+checklist_item <- function(id) {
+  item <- catalogue[match(id, catalogue$check_id), ]
+  tagList(
+    tags$p(
+      tags$code(id), " ", tags$strong(item$title), " ",
+      tags$span(class = "small", paste0("Severity: ", item$severity))
+    ),
+    tags$p(tags$strong("Rule. "), item$rule),
+    tags$p(tags$strong("Guidance. "), item$guidance)
+  )
+}
+
 question <- function(name, label, anchor, prompt) {
   choice <- function(value) {
     tags$label(
@@ -396,6 +426,11 @@ case_page <- function(case) {
         }
       ),
       tags$section(
+        class = "panel", id = "checklist",
+        tags$h2("Checklist item"),
+        checklist_item(case$check)
+      ),
+      tags$section(
         class = "panel", id = "dataset",
         tags$h2("Dataset"),
         case_plot(case),
@@ -437,7 +472,13 @@ case_page <- function(case) {
             )
           }
         ),
-        case_outcome(case)
+        case_outcome(case),
+        if (!is.null(case$gap)) {
+          tags$p(
+            tags$strong("Known gap. "),
+            "The package does not give this result yet. ", case$gap
+          )
+        }
       ),
       if (case$under_review) {
         tags$section(
@@ -466,6 +507,33 @@ case_table <- function(cases, up = "") {
         tags$td(if (case$under_review) chip(case$status))
       )
     }))
+  )
+}
+
+# The cases of one domain of the checklist, check by check.
+domain_table <- function(domain) {
+  checks <- catalogue$check_id[
+    catalogue$kind == "check" & catalogue$domain == domain
+  ]
+  rows <- lapply(sort(checks), function(id) {
+    mine <- Filter(function(case) case$check == id, under_review)
+    lapply(seq_along(mine), function(i) {
+      case <- mine[[i]]
+      tags$tr(
+        if (i == 1) tags$td(rowspan = length(mine), check_label(id)),
+        tags$td(tags$a(href = paste0(case$id, ".html"), case$title)),
+        tags$td(kind_chip(case)),
+        tags$td(verdict_chip(case)),
+        tags$td(chip(case$status))
+      )
+    })
+  })
+  tags$table(
+    tags$thead(tags$tr(
+      tags$th("Check"), tags$th("Case"), tags$th("Expectation"),
+      tags$th("Result"), tags$th("Review")
+    )),
+    tags$tbody(rows)
   )
 }
 
@@ -505,6 +573,9 @@ for (case in cases) {
 }
 
 n_expected <- sum(vapply(under_review, function(c) c$as_expected, logical(1)))
+n_gaps <- sum(vapply(under_review, function(case) {
+  !case$as_expected && !is.null(case$gap)
+}, logical(1)))
 n_checks <- sum(catalogue$kind == "check")
 n_covered <- length(unique(unlist(lapply(under_review, function(case) {
   union(case$flag, case$watch)
@@ -524,6 +595,9 @@ write_page(page(
         tags$span("as expected")
       ),
       tags$div(
+        class = "stat", tags$b(n_gaps), tags$span("known gaps")
+      ),
+      tags$div(
         class = "stat", tags$b(paste0(n_covered, "/", n_checks)),
         tags$span("checks with a case")
       )
@@ -537,10 +611,12 @@ write_page(page(
         "about what is not. These are the cases the checks of pmxdchk",
         as.character(utils::packageVersion("pmxdchk")), "are held to: small",
         "constructed datasets, each about one situation, with the result",
-        "that is expected. Half of them are errors that must be flagged.",
-        "The other half are study designs that look like an error and must",
-        "not be flagged. The pages are built by running the checks on every",
-        "case, so the results are those of the current package."
+        "that is expected. Every check of the checklist has at least one",
+        "error that it must flag, and where a study design looks like that",
+        "error, a case that must not be flagged. The pages are built by",
+        "running the checks on every case, so the results are those of the",
+        "current package. A case marked as a known gap states a result the",
+        "package does not give yet."
       ),
       tags$p(
         "The cases are constructed, so each needs the judgment of someone",
@@ -548,11 +624,13 @@ write_page(page(
         tags$a(class = "button primary", href = "review/", "Review the cases")
       )
     ),
-    tags$section(
-      class = "panel",
-      tags$h2("Cases"),
-      case_table(under_review)
-    ),
+    lapply(names(domains), function(domain) {
+      tags$section(
+        class = "panel", id = domain,
+        tags$h2(domains[[domain]]),
+        domain_table(domain)
+      )
+    }),
     tags$section(
       class = "panel",
       tags$h2("Real datasets"),

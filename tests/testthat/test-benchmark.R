@@ -24,13 +24,35 @@ test_that("real datasets are flagged only where a reviewer would look", {
   }
 })
 
+# Whether the package gives the result a case expects: the checks that flag
+# it, and the records they flag.
+as_expected <- function(case) {
+  findings <- run_nmpk_checks(case$data)
+  results <- attr(findings, "results")
+  setequal(flagged_checks(findings), case$flag) && all(vapply(
+    names(case$rows), function(id) {
+      setequal(results[[id]]$flagged_records$.rowid, case$rows[[id]])
+    }, logical(1)
+  ))
+}
+
 test_that("each benchmark case is flagged by its checks and by no other", {
-  for (case in benchmark_cases()) {
-    findings <- run_nmpk_checks(case$data)
-    expect_setequal(flagged_checks(findings), case$flag)
-    for (id in names(case$rows)) {
-      records <- attr(findings, "results")[[id]]$flagged_records
-      expect_setequal(records$.rowid, case$rows[[id]])
-    }
+  cases <- benchmark_cases()
+  ids <- vapply(cases, function(case) case$id, character(1))
+  expect_false(anyDuplicated(ids) > 0)
+  for (case in cases) {
+    # A case with a known gap must still show it: once the package gives the
+    # expected result, the gap is closed and its note goes.
+    expect_identical(as_expected(case), is.null(case$gap), info = case$id)
   }
+})
+
+test_that("every check of the catalogue has a benchmark case", {
+  cases <- benchmark_cases()
+  checks <- check_catalogue()
+  checks <- checks$check_id[checks$kind == "check"]
+  about <- vapply(cases, function(case) case$check, character(1))
+  expect_setequal(unique(about), checks)
+  flagged <- unlist(lapply(cases, function(case) case$flag))
+  expect_setequal(intersect(checks, flagged), checks)
 })
