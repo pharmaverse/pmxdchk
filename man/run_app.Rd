@@ -9,7 +9,8 @@ run_app(
   options = list(),
   enableBookmarking = NULL,
   uiPattern = "/",
-  ...
+  ...,
+  assistant = NULL
 )
 }
 \arguments{
@@ -35,6 +36,14 @@ expression in order for the match to be considered successful.}
 
 \item{...}{arguments to pass to golem_opts.
 See \code{?golem::get_golem_options} for more details.}
+
+\item{assistant}{Optional trusted review provider, supplied by name. The
+default (\code{NULL}) runs the app without any assistant. To enable the
+experimental extension, install the separate pmxdchk.ai package and
+pass its \code{ai_mock()} result for offline use, or an explicitly configured
+model provider. The extension can process study data and documents.
+Only use trusted code and approved destinations. No provider
+participates in \code{\link[=run_nmpk_checks]{run_nmpk_checks()}}.}
 }
 \value{
 A Shiny app object. Printing it, as happens when the call is made at

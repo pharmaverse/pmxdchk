@@ -2,9 +2,10 @@
 #'
 #' @param request Internal parameter for `{shiny}`.
 #'     DO NOT REMOVE.
+#' @param assistant Optional review provider.
 #' @import shiny
 #' @noRd
-app_ui <- function(request) {
+app_ui <- function(request, assistant = NULL) {
   tagList(
     # Leave this function for adding external resources
     golem_add_external_resources(),
@@ -41,6 +42,18 @@ app_ui <- function(request) {
                   "does not apply to this dataset is skipped."
                 )
               ),
+              if (identical(assistant$mode, "model")) {
+                bslib::input_switch(
+                  "assistant_enabled", "Enable AI review and study rules",
+                  value = FALSE
+                )
+              } else if (identical(assistant$mode, "mock")) {
+                bslib::input_switch(
+                  "assistant_enabled",
+                  "Enable AI review and study rules (offline mock)",
+                  value = FALSE
+                )
+              },
               bslib::accordion(
                 open = FALSE,
                 bslib::accordion_panel(
@@ -57,10 +70,13 @@ app_ui <- function(request) {
       bslib::nav_panel(
         title = tagList("Findings", uiOutput("nav_findings", inline = TRUE)),
         value = "Findings",
-        mod_findings_ui("findings")
+        mod_findings_ui("findings", assistant)
       ),
       bslib::nav_panel("Profiles", mod_profile_ui("profile")),
       bslib::nav_panel("Report", mod_report_ui("report")),
+      if (is.function(assistant$workspace_ui)) {
+        bslib::nav_panel("Enhanced QC", assistant$workspace_ui("enhanced"))
+      },
       bslib::nav_panel(
         "Check library",
         bslib::card(

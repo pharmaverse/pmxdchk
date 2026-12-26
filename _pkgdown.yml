@@ -33,6 +33,7 @@ reference:
   - title: Review in the app
     contents:
       - run_app
+      - review_evidence
   - title: Example data
     contents:
       - adppk_example

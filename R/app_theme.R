@@ -42,7 +42,7 @@ body { -webkit-font-smoothing: antialiased; }
 
 /* Navigation */
 .navbar { border-bottom: 1px solid var(--bs-border-color); }
-.navbar-brand { font-weight: 700; letter-spacing: -0.02em; }
+.navbar-brand { font-weight: 700; }
 .navbar .nav-link {
   border-radius: 0.375rem;
   padding: 0.35rem 0.75rem !important;
@@ -69,6 +69,8 @@ body { -webkit-font-smoothing: antialiased; }
   background: var(--bs-tertiary-bg);
   border-bottom: 1px solid var(--bs-border-color);
 }
+.app-status strong { overflow-wrap: anywhere; }
+.app-status .badge { white-space: normal; line-height: 1.3; }
 
 /* Cards */
 .card { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
@@ -113,7 +115,6 @@ body { -webkit-font-smoothing: antialiased; }
 .stat-value {
   font-size: 1.6rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -158,12 +159,17 @@ body { -webkit-font-smoothing: antialiased; }
   --bs-alert-color: var(--bs-secondary-color);
 }
 .badge { font-weight: 500; }
+.assistant-review {
+  border-left: 3px solid var(--bs-info);
+  padding: 0.25rem 0.85rem;
+  overflow-wrap: anywhere;
+}
+.assistant-review summary { color: var(--bs-link-color); }
 .detail-label {
   margin-bottom: 0.15rem;
   color: var(--bs-secondary-color);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .decision {
@@ -175,6 +181,33 @@ body { -webkit-font-smoothing: antialiased; }
 }
 
 /* Tables */
+.findings-list { container-type: inline-size; }
+@container (max-width: 410px) {
+  .findings-list .dataTables_scrollHead { display: none; }
+  .findings-list .dataTables_scrollBody { max-height: 44vh !important; }
+  .findings-list table.dataTable,
+  .findings-list table.dataTable tbody {
+    display: block;
+    width: 100% !important;
+  }
+  .findings-list table.dataTable thead { display: none; }
+  .findings-list table.dataTable tbody tr {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+  }
+  .findings-list table.dataTable td { width: auto !important; }
+  .findings-list table.dataTable td:first-child {
+    grid-column: 1 / -1;
+    border: 0;
+    padding-bottom: 0;
+  }
+  .findings-list td br { display: none; }
+  .findings-list td small { margin-left: 0.5rem; white-space: nowrap; }
+}
+@media (max-width: 575px) {
+  .app-status { position: static; gap: 0.4rem 0.6rem; }
+  .sticky-pane { position: static; }
+}
 table.dataTable, table.shiny-table { font-variant-numeric: tabular-nums; }
 table.dataTable thead th, table.shiny-table thead th {
   border-bottom: 1px solid var(--bs-border-color) !important;

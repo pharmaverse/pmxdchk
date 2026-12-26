@@ -33,7 +33,7 @@ mod_overview_ui <- function(id) {
           radioButtons(
             ns("time_axis"), "Time axis",
             choices = c(
-              "Since first dose" = "first", "After last dose" = "last"
+              "Dataset time" = "first", "After last dose" = "last"
             ),
             inline = TRUE
           ),
@@ -89,7 +89,7 @@ mod_overview_server <- function(id, data_r) {
 
     output$n_subjects <- renderText({
       req(data_r())
-      format(dplyr::n_distinct(data_r()$ID), big.mark = ",")
+      format(dplyr::n_distinct(data_r()$ID, na.rm = TRUE), big.mark = ",")
     })
     output$n_records <- renderText({
       req(data_r())
@@ -148,10 +148,15 @@ mod_overview_server <- function(id, data_r) {
     observeEvent(data_r(), {
       d <- data_r()
       by <- intersect(c("STUDYID", "SEX", "RACE", "ROUTE"), names(d))
+      studies <- known_ids(d[["STUDYID"]])
       updateSelectInput(
         session, "color_by",
         choices = c("(none)" = "", "First dose amount" = "dose", by),
-        selected = if (dplyr::n_distinct(d$STUDYID) > 1) "STUDYID" else "dose"
+        selected = if (dplyr::n_distinct(studies, na.rm = TRUE) > 1) {
+          "STUDYID"
+        } else {
+          "dose"
+        }
       )
     })
 
@@ -159,7 +164,8 @@ mod_overview_server <- function(id, data_r) {
       req(data_r())
       p <- plot_population_profile(
         data_r(),
-        time_axis = input$time_axis, color_by = input$color_by %||% "",
+        time_axis = input$time_axis %||% "first",
+        color_by = input$color_by %||% "",
         log_y = isTRUE(input$log_y)
       )
       validate(need(!is.null(p), "No observations to plot."))

@@ -100,6 +100,7 @@ build_check_report <- function(findings, title = "Dataset check report",
   }
   findings <- findings[order_findings(findings), ]
   review <- findings$status %in% c("flag", "error")
+  completed <- check_counts(findings)$completed
   decision <- report_decisions(findings$check_id, triage)
 
   listing <- data.frame(
@@ -117,7 +118,7 @@ build_check_report <- function(findings, title = "Dataset check report",
 
   figures <- c(
     report_counts(results),
-    "Checks run" = sum(findings$kind == "check"),
+    "Checks run" = completed,
     "To review" = sum(review),
     if (!is.null(triage)) {
       c("With a decision" = sum(decision$state[review] != "to review"))
@@ -162,6 +163,8 @@ build_check_report <- function(findings, title = "Dataset check report",
           listing[review, setdiff(names(listing), "Title")],
           link_first = TRUE
         )
+      } else if (completed == 0) {
+        tags$p("No checks were completed. See the skip reasons below.")
       } else {
         tags$p("No check flagged this dataset.")
       },

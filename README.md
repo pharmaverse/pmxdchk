@@ -19,11 +19,13 @@
 
 No installation needed. The demo runs entirely in your browser (WebAssembly): data you load are not uploaded to any server. The first load takes about a minute. Click *Example with issues*, *Confirm mapping*, then *Run checks*.
 
+In *Findings*, *AI Review* shows a pre-generated example only for that built-in dataset with the original mapping, covariates and thresholds. Uploads run the usual checks without the example. No model, credentials or extension package are used by the demo.
+
 ## Benchmark
 
 **<https://pharmaverse.github.io/pmxdchk/benchmark/>**
 
-The cases the checks are held to: small constructed datasets, each about one situation, with the result that is expected. Half of them are errors that must be flagged; the other half are study designs that look like an error and must not be flagged. Each case has a page with the data, the expected result, and what the current package says.
+The benchmark pairs small constructed datasets with explicit expectations. Every check has a case it must flag and a case it must pass. A case matches only when the full set of flags, the watched checks' outcomes and the specified rows, subject IDs or summary targets agree. An execution error always fails the case. Two real datasets are reported separately. These results measure regression behavior, not clinical sensitivity or specificity.
 
 The cases need the judgment of people who work with population PK data. [Review them here](https://pharmaverse.github.io/pmxdchk/benchmark/review/): three questions per case, about five minutes each.
 
@@ -44,14 +46,41 @@ library(pmxdchk)
 run_app()
 ```
 
-1. **Data** — upload a delimited text file (`.csv`, `.txt`, `.dat`) or load a built-in example, confirm the variable mapping and the covariates, and run the checks. CDISC ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL` are mapped to NONMEM names automatically, and so are the columns some checks need, such as the BLQ flag and the LLOQ.
+1. **Data**: upload a delimited text file (`.csv`, `.tsv`, `.txt`, `.dat`) or load an example. Confirm the proposed mappings, including ADPPK names such as `USUBJIDN`, `AFRLT`, and `WTBL`, and the covariates. If source `MDV` is absent, it is derived from `EVID` for checking. The missing source column is flagged and the derivation is recorded.
 2. **Overview** — counts, concentration-time profiles of all subjects, dose levels, and missing values.
-3. **Findings** — the checks to review, most severe first. Each shows its rule, the affected records, the profile of each affected subject, and what to do. The decision on a finding applies to all its subjects unless a subject is given a decision of its own. Decisions stay in place when the checks are run again and the finding has not changed. Five CSV exports: the findings with decisions and comments, the decision that applies to each subject of each finding, the flagged records with the columns of the uploaded file, the subject and summary tables, and the run information (dataset, time, package version, study type, thresholds, mapping, covariates).
+3. **Findings**: review flags and execution errors, most severe first. *Next unreviewed* moves to a finding without a decision. *Skipped* lists checks that could not run and the reason. A decision applies to all affected subjects unless a subject has its own decision. Re-running retains decisions on unchanged findings. Five CSV exports cover findings and comments, decisions by subject, flagged records with the original columns, subject and summary tables, and run information.
 4. **Profiles** — any subject's profile and records, with flagged records marked.
 5. **Report** — one HTML file with the key figures, the concentration-time profiles with the flagged observations marked, the findings with your decisions, and the detail of each finding with the profiles of its subjects. Print it from the browser to get a PDF.
 6. **Check library** — every check and its rule.
 
-The app runs locally: your data stay on your machine.
+When run on your machine with the default settings, checks and reports stay local.
+
+### Optional review and study checks
+
+`run_app()` and `run_nmpk_checks()` work without an assistant. The optional
+`pmxdchk.ai` package adds an offline mock, model-assisted review and
+separate checks against human-approved study rules. The public browser
+demo does not load this package. To try the offline workflow:
+
+```r
+# From the repository root. Install pak first if needed.
+pak::local_install(".", upgrade = FALSE)
+pak::local_install("extensions/pmxdchk.ai", upgrade = FALSE)
+pmxdchk::run_app(assistant = pmxdchk.ai::ai_mock())
+```
+
+On *Data*, switch on *Enable AI review*. On a flagged finding, inspect
+*Evidence summary*, then choose *Review finding*. Only rule metadata and
+aggregate counts are used. A draft stays separate from decisions and reports
+unless you explicitly append it as an editable comment. In *Enhanced QC*,
+load the example, extract the rules and verify selected rules, units
+and reviewer before running them. Enhanced results have separate exports.
+
+For a live provider the app owner must configure an approved endpoint
+and the reviewer must confirm each request. Selected evidence or document
+text then leaves the R process. There is no automatic model fallback.
+See the [extension guide](https://github.com/pharmaverse/pmxdchk/tree/main/extensions/pmxdchk.ai)
+for the script interface and data boundary.
 
 ### From a script
 

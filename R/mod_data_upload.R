@@ -12,7 +12,7 @@ mod_data_upload_ui <- function(id) {
     bslib::card(
       bslib::card_header(ui_step(1, "Load data and map variables")),
       fileInput(
-        ns("file"), "NMPK dataset (delimited text: .csv, .txt, .dat)",
+        ns("file"), "NMPK dataset (.csv, .tsv, .txt, .dat)",
         accept = c(".csv", ".txt", ".dat", ".tsv"), width = "100%"
       ),
       div(
@@ -23,7 +23,7 @@ mod_data_upload_ui <- function(id) {
           class = "btn-sm btn-outline-secondary"
         ),
         actionButton(
-          ns("example_clean"), "Clean example",
+          ns("example_clean"), "Reference example",
           class = "btn-sm btn-outline-secondary"
         )
       ),
@@ -116,9 +116,8 @@ follow_guess <- function(guess, shown, now) {
 #' Data upload module server
 #'
 #' @param id Module id.
-#' @return A reactive returning the prepared dataset (see `prepare_dataset()`)
-#'   once the user confirms the mapping. It returns `NULL` again as soon as a
-#'   different dataset is loaded.
+#' @return Reactives for the confirmed dataset, pending mapping changes
+#'   and the built-in example with its original mapping and covariates.
 #' @noRd
 mod_data_upload_server <- function(id) {
   moduleServer(id, function(input, output, session) {
@@ -126,9 +125,12 @@ mod_data_upload_server <- function(id) {
 
     loaded <- reactiveVal(NULL)
     confirmed <- reactiveVal(NULL)
-    load_data <- function(data, name) {
+    load_data <- function(data, name, issues_example = FALSE) {
       confirmed(NULL)
-      loaded(list(data = tibble::as_tibble(data), name = name))
+      loaded(list(
+        data = tibble::as_tibble(data), name = name,
+        issues_example = issues_example
+      ))
     }
 
     observeEvent(input$file, {
@@ -139,6 +141,13 @@ mod_data_upload_server <- function(id) {
       if (is.null(data) || ncol(data) < 2) {
         showNotification(
           "Could not read this file as a delimited text dataset.",
+          type = "error"
+        )
+        return()
+      }
+      if (!nrow(data)) {
+        showNotification(
+          "File not loaded: the dataset has no data rows.",
           type = "error"
         )
         return()
@@ -170,7 +179,10 @@ mod_data_upload_server <- function(id) {
       load_data(pmxdchk::adppk_example, "adppk_example (built-in)")
     })
     observeEvent(input$example_issues, {
-      load_data(pmxdchk::adppk_corrupted, "adppk_corrupted (built-in)")
+      load_data(
+        pmxdchk::adppk_corrupted, "adppk_corrupted (built-in)",
+        issues_example = TRUE
+      )
     })
 
     raw <- reactive({
@@ -198,7 +210,14 @@ mod_data_upload_server <- function(id) {
       m[m %in% names(raw())]
     })
 
-    core_missing <- reactive(setdiff(core_vars, names(current_mapping())))
+    derive_mdv <- reactive({
+      !"MDV" %in% c(names(guesses()), names(current_mapping())) &&
+        "EVID" %in% names(current_mapping())
+    })
+    core_missing <- reactive({
+      available <- c(names(current_mapping()), if (derive_mdv()) "MDV")
+      setdiff(core_vars, available)
+    })
     reused <- reactive({
       cm <- current_mapping()
       unique(cm[duplicated(cm)])
@@ -206,6 +225,7 @@ mod_data_upload_server <- function(id) {
     mapping_ok <- reactive(length(core_missing()) == 0 && length(reused()) == 0)
 
     observeEvent(raw(), {
+      updateTextInput(session, "filter_val", value = "")
       updateSelectizeInput(
         session, "filter_col",
         choices = c("(all columns)" = "", names(raw())),
@@ -216,16 +236,18 @@ mod_data_upload_server <- function(id) {
     filtered <- reactive({
       req(raw())
       d <- raw()
-      col <- input$filter_col
-      val <- input$filter_val
-      if (!is.null(col) && nzchar(col) && !is.null(val) && nzchar(val)) {
-        hit <- grepl(
-          tolower(val), tolower(as.character(d[[col]])), fixed = TRUE
-        )
-        hit[is.na(hit)] <- FALSE
-        d <- d[hit, , drop = FALSE]
+      col <- input$filter_col %||% ""
+      val <- tolower(input$filter_val %||% "")
+      if (!nzchar(val)) {
+        return(d)
       }
-      d
+      cols <- if (col %in% names(d)) col else names(d)
+      hit <- rep(FALSE, nrow(d))
+      for (name in cols) {
+        hit <- hit | grepl(val, tolower(as.character(d[[name]])), fixed = TRUE)
+        if (all(hit)) break
+      }
+      d[hit, , drop = FALSE]
     })
     preview_data <- reactive(dplyr::slice_head(filtered(), n = 500))
 
@@ -298,6 +320,15 @@ mod_data_upload_server <- function(id) {
           ),
           "warning"
         )
+      } else if (derive_mdv()) {
+        ui_notice(
+          paste0(
+            if (!is.null(confirmed())) "Mapping confirmed. ",
+            "MDV derived from EVID: 0 for observations, 1 otherwise. ",
+            "CORE-STRUCT-001 will flag the missing source MDV."
+          ),
+          "warning"
+        )
       } else if (!is.null(confirmed())) {
         ui_notice(
           "Mapping confirmed. Run the checks below.", "success"
@@ -348,7 +379,7 @@ mod_data_upload_server <- function(id) {
     })
 
     map_groups <- list(
-      "Core (required)" = c("ID", "TIME", "EVID", "MDV", "DV", "AMT"),
+      "Core" = core_vars,
       "Timing" = c("NTIME", "VISIT"),
       "Dosing" = c("CMT", "RATE", "DUR", "II", "ADDL", "SS", "DVID", "ROUTE"),
       "Occasion / period" = c("OCC", "DOSNO", "PERIOD"),
@@ -382,7 +413,7 @@ mod_data_upload_server <- function(id) {
         )
         bslib::accordion_panel(title, body, value = gname)
       })
-      open <- if (all(core_vars %in% names(g))) FALSE else "Core (required)"
+      open <- if (all(core_vars %in% names(g))) FALSE else "Core"
       do.call(
         bslib::accordion,
         c(panels, list(open = open, multiple = TRUE))
@@ -503,6 +534,20 @@ mod_data_upload_server <- function(id) {
       ))
     })
 
-    reactive(confirmed())
+    # Trust the load event, never a user-supplied filename or column names.
+    original_example <- reactive({
+      was <- applied()
+      preset <- isTRUE(loaded()$issues_example) && !is.null(confirmed())
+      if (!preset || pending()) {
+        return(FALSE)
+      }
+      expected <- cov_guess()[names(was$covariates)]
+      identical(was$mapping, guesses()) &&
+        all(mapply(setequal, was$covariates, expected))
+    })
+    list(
+      confirmed = reactive(confirmed()), pending = pending,
+      original_example = original_example
+    )
   })
 }

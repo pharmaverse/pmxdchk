@@ -67,12 +67,151 @@ test_that("the data preview filter searches the whole dataset", {
   })
 })
 
+test_that("the preview searches literally across columns", {
+  data <- data.frame(
+    ID = 1:3, A = c("PK.1", NA, "PKX1"), B = c("", "pk.1", "")
+  )
+  shiny::testServer(mod_data_upload_server, {
+    load_data(data, "preview.csv")
+    session$setInputs(filter_col = "", filter_val = "pk.1")
+    expect_equal(filtered()$ID, 1:2)
+    session$setInputs(filter_col = "A")
+    expect_equal(filtered()$ID, 1)
+    session$setInputs(filter_col = "", filter_val = "not found")
+    expect_equal(nrow(filtered()), 0L)
+    expect_equal(nrow(raw()), 3L)
+    expect_match(output$preview_note$html, "0 matching")
+    session$setInputs(filter_val = "")
+    expect_equal(nrow(filtered()), 3L)
+  })
+})
+
 test_that("the upload module returns the dataset as it was uploaded", {
   shiny::testServer(mod_data_upload_server, {
     session$setInputs(example_clean = 1)
     session$setInputs(confirm = 1)
     expect_named(confirmed()$raw, names(pmxdchk::adppk_example))
     expect_true("TIME" %in% names(confirmed()$data))
+  })
+})
+
+test_that("the app can run without a source MDV and records the derivation", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  source_data <- make_clean_nmpk()
+  source_data$MDV <- NULL
+  readr::write_csv(source_data, path)
+  shiny::testServer(mod_data_upload_server, {
+    session$setInputs(file = list(name = "minimal.csv", datapath = path))
+    expect_true(mapping_ok())
+    expect_match(output$map_status$html, "MDV.*EVID")
+    session$setInputs(confirm = 1)
+    expect_equal(confirmed()$derived, "MDV")
+    f <- run_nmpk_checks(confirmed())
+    expect_equal(f$status[f$check_id == "CORE-STRUCT-001"], "flag")
+    info <- export_run_info(f)
+    expect_match(info$value[info$item == "derived: MDV"], "EVID")
+    load_data(source_data[, setdiff(names(source_data), "TIME")], "no-time.csv")
+    expect_false(mapping_ok())
+  })
+})
+
+test_that("the app rejects a header-only file", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  empty <- make_clean_nmpk()[0, ]
+  readr::write_csv(empty, path)
+  shiny::testServer(mod_data_upload_server, {
+    session$setInputs(file = list(name = "empty.csv", datapath = path))
+    expect_null(loaded())
+    expect_null(confirmed())
+    session$setInputs(example_clean = 1)
+    session$setInputs(confirm = 1)
+    retained <- confirmed()
+    session$setInputs(file = list(name = "other-empty.csv", datapath = path))
+    expect_identical(confirmed(), retained)
+  })
+})
+
+test_that("a detected MDV cannot be silently replaced by a derivation", {
+  shiny::testServer(mod_data_upload_server, {
+    load_data(make_clean_nmpk(), "mapped.csv")
+    session$setInputs(
+      map_ID = "ID", map_TIME = "TIME", map_EVID = "EVID",
+      map_MDV = "", map_DV = "DV", map_AMT = "AMT"
+    )
+    expect_false(mapping_ok())
+  })
+})
+
+test_that("the status bar distinguishes skipped and failed checks", {
+  shiny::testServer(app_server, {
+    session$setInputs(`upload-example_clean` = 1)
+    session$setInputs(`upload-confirm` = 1)
+    f <- run_nmpk_checks(make_clean_nmpk())
+    f$status[which(f$status == "pass")[1]] <- "error"
+    results_rv(f)
+    session$flushReact()
+    n <- sum(f$status == "pass")
+    skipped <- sum(f$status == "skip" & f$kind == "check")
+    expect_match(output$status_bar$html, paste(n, "completed"))
+    expect_match(output$status_bar$html, paste(skipped, "skipped"))
+    expect_match(output$status_bar$html, "1 failed")
+    expect_no_match(output$status_bar$html, "success")
+  })
+})
+
+test_that("next unreviewed skips decided findings and wraps in the full list", {
+  results <- shiny::reactiveVal(NULL)
+  shiny::testServer(mod_findings_server, args = list(results_r = results), {
+    results(run_nmpk_checks(pmxdchk::adppk_example))
+    session$setInputs(show = "all")
+    ids <- listed()$check_id[listed()$status == "flag"]
+    expect_gte(length(ids), 3L)
+    selected(ids[2])
+    session$setInputs(state = "reject")
+    selected(ids[1])
+    session$setInputs(next_finding = 1)
+    expect_equal(selected(), ids[3])
+    session$setInputs(state = "accept")
+    session$setInputs(next_finding = 2)
+    expect_equal(selected(), ids[1])
+    expect_false(output$has_next)
+    session$setInputs(next_finding = 3)
+    expect_equal(selected(), ids[1])
+  })
+})
+
+test_that("the skipped list opens a reason and excludes summaries", {
+  expected <- run_nmpk_checks(make_clean_nmpk())
+  results <- shiny::reactiveVal(expected)
+  shiny::testServer(mod_findings_server, args = list(results_r = results), {
+    session$setInputs(show = "skipped")
+    skipped <- expected$status == "skip" & expected$kind == "check"
+    expect_setequal(listed()$check_id, expected$check_id[skipped])
+    expect_equal(selected(), listed()$check_id[1])
+    expect_false(output$needs_triage)
+    expect_equal(selected_result()$status, "skip")
+    expect_no_match(output$detail_body$html, "What to do")
+    session$setInputs(show = "review")
+    expect_null(selected())
+    expect_false(output$has_next)
+  })
+})
+
+test_that("a retained subject decision stays visible when only one remains", {
+  data <- make_multidose_nmpk()
+  data$AGE[data$ID %in% 1:2] <- 990
+  results <- shiny::reactiveVal(run_nmpk_checks(data))
+  shiny::testServer(mod_findings_server, args = list(results_r = results), {
+    session$flushReact()
+    selected("CORE-COV-005")
+    session$setInputs(subject = "1", subject_reject = 1)
+    data$AGE[data$ID == 2] <- 40
+    results(run_nmpk_checks(data))
+    session$flushReact()
+    expect_equal(affected(), "1")
+    expect_match(output$detail_body$html, "subject_clear")
   })
 })
 

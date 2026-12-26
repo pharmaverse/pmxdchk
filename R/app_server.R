@@ -2,10 +2,12 @@
 #'
 #' @param input,output,session Internal parameters for {shiny}.
 #'     DO NOT REMOVE.
+#' @param assistant Optional review provider.
 #' @import shiny
 #' @noRd
-app_server <- function(input, output, session) {
-  upload <- mod_data_upload_server("upload")
+app_server <- function(input, output, session, assistant = NULL) {
+  source_data <- mod_data_upload_server("upload")
+  upload <- source_data$confirmed
   data_r <- reactive(upload()$data)
   thresholds <- mod_settings_server("settings")
 
@@ -71,19 +73,32 @@ app_server <- function(input, output, session) {
       return(NULL)
     }
     res <- results_rv()
-    n_flag <- sum(res$status == "flag")
     state <- if (is.null(res)) {
       ui_badge("Checks not run yet")
     } else if (isTRUE(stale())) {
       ui_badge("Thresholds changed since the last run", "warning")
     } else {
+      counts <- check_counts(res)
+      errors <- counts$failed + counts$summary_errors
+      tone <- if (errors > 0 || counts$flagged > 0) {
+        "danger"
+      } else if (counts$completed == 0) {
+        "warning"
+      } else {
+        "success"
+      }
       ui_badge(
-        sprintf(
-          "%d of %d checks flagged \u00b7 run at %s",
-          n_flag, sum(res$kind == "check"),
-          format(attr(res, "run_time"), "%H:%M")
+        paste(
+          c(
+            paste(counts$completed, "completed"),
+            paste(counts$flagged, "flagged"),
+            paste(counts$skipped, "skipped"),
+            if (errors) paste(errors, "failed"),
+            format(attr(res, "run_time"), "%H:%M")
+          ),
+          collapse = " \u00b7 "
         ),
-        if (n_flag > 0) "danger" else "success"
+        tone
       )
     }
     urgent <- is.null(res) || isTRUE(stale())
@@ -95,7 +110,7 @@ app_server <- function(input, output, session) {
         class = "text-body-secondary",
         sprintf(
           "%s subjects \u00b7 %s records",
-          format(dplyr::n_distinct(data_r()$ID), big.mark = ","),
+          format(dplyr::n_distinct(data_r()$ID, na.rm = TRUE), big.mark = ","),
           format(nrow(data_r()), big.mark = ",")
         )
       ),
@@ -120,7 +135,29 @@ app_server <- function(input, output, session) {
   results <- reactive(results_rv())
 
   mod_overview_server("overview", data_r)
-  review <- mod_findings_server("findings", results)
+  review_allowed <- reactive({
+    used <- attr(results(), "thresholds")
+    current <- isTRUE(all.equal(used, thresholds(), tolerance = 0))
+    if (is.null(used) || source_data$pending() || !current) {
+      return(FALSE)
+    }
+    if (identical(assistant$mode, "preview")) {
+      defaults <- isTRUE(all.equal(used, default_thresholds(), tolerance = 0))
+      return(defaults && source_data$original_example())
+    }
+    isTRUE(assistant$mode %in% c("mock", "model")) &&
+      isTRUE(input$assistant_enabled)
+  })
+  # Registering dynamic inputs can invalidate the mapping without changing
+  # it. Reset an extension only when its permission actually changes.
+  enabled <- reactiveVal(FALSE)
+  if (!is.null(assistant)) {
+    observe(enabled(review_allowed()), priority = 100)
+  }
+  review <- mod_findings_server("findings", results, assistant, enabled)
+  if (is.function(assistant$workspace_server)) {
+    assistant$workspace_server("enhanced", assistant, results, enabled)
+  }
   to_profiles <- review$to_profiles
   mod_profile_server("profile", data_r, results, to_profiles)
   mod_report_server(

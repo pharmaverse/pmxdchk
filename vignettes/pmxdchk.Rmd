@@ -115,6 +115,11 @@ the infusion check in one without `RATE` or `DUR`. A skipped check says why.
 findings$message[findings$check_id == "CORE-DOSE-006"]
 ```
 
+The app, CSV run information and HTML report count a check as completed
+only if its result is `pass` or `flag`. A skip is not a pass. An `error`
+means the check failed to run and requires investigation. Summaries are
+counted separately.
+
 The kind of study the data look like is returned with the findings, as a
 description. `infer_study_type()` gives the reasons.
 
@@ -148,6 +153,14 @@ run_nmpk_checks(
 ```
 
 ## Thresholds
+
+For pooled studies, CORE-INT-003 compares positive, quantifiable `DV/AMT`
+at matching nominal times, or matching elapsed times if nominal times
+are unavailable. It compares like analytes or compartments and separates
+first from later doses. Repeated observations contribute one median per
+subject. The defaults require five subjects per study and flag a ratio
+of study medians above two. This is a screening signal. Review the route,
+formulation, kinetics, population and units before interpreting a difference.
 
 Every cutoff a check compares against is a threshold. The defaults are
 conservative, so that only clear deviations are flagged.

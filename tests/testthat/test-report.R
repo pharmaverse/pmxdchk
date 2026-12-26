@@ -73,6 +73,13 @@ test_that("the report of a clean dataset says that nothing was flagged", {
   expect_match(html, "No check flagged this dataset.", fixed = TRUE)
 })
 
+test_that("an empty dataset is not reported as a clean result", {
+  html <- report_html(run_nmpk_checks(make_clean_nmpk()[0, ]), plots = TRUE)
+  expect_match(html, "No checks were completed.", fixed = TRUE)
+  expect_match(html, "no data rows", fixed = TRUE)
+  expect_no_match(html, "No check flagged this dataset.", fixed = TRUE)
+})
+
 test_that("write_check_report writes one self-contained file", {
   dir <- tempfile()
   dir.create(dir)
@@ -193,4 +200,15 @@ test_that("the report lists the decisions made for single subjects", {
     report_html(findings), "Decisions made for single subjects",
     fixed = TRUE
   )
+})
+test_that("the report counts completed checks separately from skips", {
+  f <- run_nmpk_checks(make_clean_nmpk())
+  report <- report_html(f)
+  completed <- sum(f$kind == "check" & f$status %in% c("pass", "flag"))
+  tile <- paste0(
+    'tile-value">', completed, "</div>\\s*",
+    '<div class="tile-label">Checks run'
+  )
+  expect_match(report, tile, perl = TRUE)
+  expect_match(report, "checks skipped")
 })

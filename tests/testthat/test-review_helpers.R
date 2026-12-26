@@ -1,10 +1,10 @@
-test_that("time_after_dose restarts at each dose record", {
-  tad <- time_after_dose(
-    id = c(1, 1, 1, 1, 2),
-    time = c(-1, 0, 5, 24, 3),
-    is_dose = c(FALSE, TRUE, FALSE, TRUE, FALSE)
+test_that("time after dose restarts at each dose record", {
+  data <- data.frame(
+    ID = c(1, 1, 1, 1, 2),
+    TIME = c(-1, 0, 5, 24, 3),
+    EVID = c(0, 1, 0, 1, 0), AMT = c(0, 10, 0, 5, 0)
   )
-  expect_equal(tad, c(NA, 0, 5, 0, NA))
+  expect_equal(since_dose(data)$time, c(NA, 0, 5, 0, NA))
 })
 
 test_that("plot_subject_profile returns NULL without observations", {
@@ -13,6 +13,31 @@ test_that("plot_subject_profile returns NULL without observations", {
   sub$flagged <- FALSE
   expect_s3_class(plot_subject_profile(sub, 1), "ggplot")
   expect_null(plot_subject_profile(sub[sub$EVID == 1, ], 1))
+})
+
+test_that("profiles do not join observations across clock resets", {
+  data <- bench_crossover(4)
+  sub <- add_review_columns(data[data$ID == 1, ])
+  sub$flagged <- FALSE
+  plots <- list(
+    plot_subject_profile(sub, 1),
+    plot_finding_profiles(data, "1"),
+    plot_population_profile(sub)
+  )
+  for (p in plots) {
+    layer <- which(vapply(p$layers, function(x) {
+      inherits(x$geom, "GeomLine")
+    }, logical(1)))
+    expect_length(unique(ggplot2::ggplot_build(p)$data[[layer]]$group), 2L)
+  }
+})
+
+test_that("fractional intervals include the dose at the boundary", {
+  data <- data.frame(
+    ID = 1, TIME = c(0, 0.3, 0.4), EVID = c(1, 0, 0),
+    AMT = c(10, 0, 0), ADDL = c(3, 0, 0), II = c(0.1, 0, 0)
+  )
+  expect_equal(since_dose(data)$time, c(0, 0, 0.1))
 })
 
 test_that("plot_subject_profile draws a flagged dose record in red", {
@@ -36,6 +61,15 @@ test_that("plot_population_profile handles each time axis and colouring", {
   )
   expect_s3_class(plot_population_profile(data, color_by = "SEX"), "ggplot")
   expect_null(plot_population_profile(data[data$EVID == 1, ]))
+})
+
+test_that("the overview and checks use the same time after implied doses", {
+  data <- bench_addl()
+  data <- data[data$ID == 1, ]
+  p <- plot_population_profile(data, time_axis = "last")
+  elapsed <- since_dose(data)$time[data$EVID == 0]
+  expect_equal(p$data$time, sort(elapsed))
+  expect_equal(max(p$data$time), 24)
 })
 
 test_that("findings_list shows the triage state of findings to review", {
@@ -64,6 +98,47 @@ test_that("unchanged_findings lists the findings a re-run left as they were", {
   expect_equal(unchanged_findings(first, second), "CORE-DOSE-001")
   expect_setequal(unchanged_findings(first, first), flagged)
   expect_equal(unchanged_findings(NULL, first), character())
+})
+
+test_that("a different set of affected records invalidates a decision", {
+  data <- make_clean_nmpk()
+  data$AMT[1] <- 0
+  first <- run_nmpk_checks(data)
+  data$AMT[c(1, 5)] <- c(100, 0)
+  second <- run_nmpk_checks(data)
+  expect_false("CORE-DOSE-001" %in% unchanged_findings(first, second))
+})
+
+test_that("changed study comparisons invalidate an otherwise identical flag", {
+  data <- bench_pooled()
+  study_b <- data$STUDYID == "STUDY-B"
+  data$DV[study_b] <- data$DV[study_b] * 100
+  data <- data[!(data$TIME == 2 & data$ID %in% 1:10), ]
+  first <- run_nmpk_checks(data)
+  second <- run_nmpk_checks(data, thresholds = list(outlier_min_n = 6))
+  id <- "CORE-INT-003"
+  a <- attr(first, "results")[[id]]
+  b <- attr(second, "results")[[id]]
+  expect_equal(a$status, "flag")
+  expect_identical(a$message, b$message)
+  expect_true(2 %in% a$summary_table$time)
+  expect_false(2 %in% b$summary_table$time)
+  expect_false(id %in% unchanged_findings(first, second))
+})
+
+test_that("empty review exports retain their CSV headers", {
+  data <- make_clean_nmpk()
+  f <- run_nmpk_checks(data)
+  expect_no_warning(subjects <- export_subject_decisions(f))
+  expect_equal(nrow(subjects), 0L)
+  expect_named(subjects, c(
+    "check_id", "title", "severity", "ID", "triage_state", "decided_for",
+    "triage_comment"
+  ))
+  expect_named(
+    export_flagged_records(f), c("check_id", "dataset_row", names(data))
+  )
+  expect_named(export_finding_tables(f), c("check_id", "table"))
 })
 
 test_that("export_flagged_records returns rows of the uploaded dataset", {
@@ -112,9 +187,11 @@ test_that("export_run_info records how the findings were produced", {
   expect_equal(value[["threshold: outlier_nmad"]], "5")
   expect_equal(value[["mapping: ID"]], "USUBJIDN")
   expect_true("covariates: continuous" %in% info$item)
-  expect_equal(
-    value[["checks run"]], as.character(sum(findings$kind == "check"))
-  )
+  checks <- findings$status[findings$kind == "check"]
+  completed <- sum(checks %in% c("pass", "flag"))
+  expect_equal(value[["checks run"]], as.character(completed))
+  expect_equal(value[["checks skipped"]], as.character(sum(checks == "skip")))
+  expect_equal(value[["checks failed"]], "0")
   expect_true("pmxdchk version" %in% info$item)
 })
 

@@ -1,0 +1,9 @@
+QC | dose | AMT | 54 | mg | | | 0
+QC | sample_window | TIME | 0;0.25;0.25 | h | | ID | 0
+QC | min_samples | DV | 3 | | | ID | 0
+QC | eligibility | WT | 40;120 | kg | | | 0
+QC | required | ID | | | | | 0
+QC | compartment | CMT | 2 | | EVID=0 | | 0
+QC | type | EVID | numeric | | | | 0
+QC | steady_state | SS | 0;1 | | | | 0
+Teaching example only. These targets are synthetic, not study requirements.
