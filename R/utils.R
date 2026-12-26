@@ -99,81 +99,132 @@ covariate_outliers <- function(x, name, k) {
   tukey_outliers(log_x, k) | (!is.na(x) & !positive)
 }
 
-#' Reference dose amount of each record
-#'
-#' The amount of the subject's most recent dose record (EVID 1 or 4 with a
-#' positive `AMT`) at or before the record's `TIME`; for records before the
-#' first dose, the amount of the first dose. Doses implied by `ADDL` repeat the
-#' amount of their record, so they need no expansion.
+#' Independent time sequences in dataset order
 #'
 #' @param data A mapped NMPK dataset.
-#' @return A numeric vector the length of `data`; `NA` for subjects without a
-#'   dose record or when `ID`, `TIME`, `EVID`, or `AMT` is absent.
+#' @return A group number per subject and clock reset, in original row order.
 #' @noRd
-reference_dose <- function(data) {
+event_period <- function(data) {
   n <- nrow(data)
-  if (!all(c("ID", "TIME", "EVID", "AMT") %in% names(data))) {
-    return(rep(NA_real_, n))
+  if (!n) {
+    return(integer())
   }
-  id <- as.character(data$ID)
-  amt <- data$AMT
-  is_dose <- data$EVID %in% c(1, 4) &
-    !is.na(amt) & amt > 0
-  ord <- order(id, data$TIME, !is_dose)
-  id <- id[ord]
-  amt <- amt[ord]
-  is_dose <- is_dose[ord]
+  keys <- intersect(c("STUDYID", "ID"), names(data))
+  subject <- dplyr::group_indices(dplyr::group_by(
+    data, dplyr::across(dplyr::all_of(keys))
+  ))
+  reset <- data$EVID %in% c(3, 4)
+  occasion <- intersect(c("OCC", "PERIOD", "DOSNO"), names(data))
+  if (!any(reset) && !length(occasion)) {
+    return(subject)
+  }
+  # Detect clock restarts before ordering by time. A new occasion alone
+  # leaves an otherwise continuous dosing history intact.
+  ord <- order(subject)
+  start <- !duplicated(subject[ord]) | reset[ord]
+  back <- c(FALSE, diff(data$TIME[ord]) < 0)
+  for (name in occasion) {
+    occ <- data[[name]][ord]
+    change <- c(FALSE, occ[-1] != occ[-n])
+    start <- start | (back & change) %in% TRUE
+  }
+  period <- integer(n)
+  period[ord] <- cumsum(start)
+  period
+}
 
-  # Row of the latest dose so far, kept only when it is the same subject's.
-  last <- cummax(ifelse(is_dose, seq_len(n), 0L))
-  last[last == 0] <- NA
-  same_subject <- !is.na(last) & !is.na(id) & id[last] == id
-  dose <- ifelse(same_subject, amt[last], NA_real_)
-  first <- which(is_dose & !duplicated(ifelse(is_dose, id, NA)))
-  before <- is.na(dose) & !is.na(id)
-  dose[before] <- amt[first][match(id[before], id[first])]
-
-  out <- numeric(n)
-  out[ord] <- dose
-  out
+#' Count the scheduled doses by an elapsed time without expanding ADDL rows
+#'
+#' @param elapsed,ii,addl Time since the initiating dose, interval and repeats.
+#' @return Completed repeats, capped at ADDL.
+#' @noRd
+scheduled_count <- function(elapsed, ii, addl) {
+  # Division can put a scheduled boundary just below the next integer.
+  ratio <- elapsed / ii
+  pmin(floor(ratio + 4 * .Machine$double.eps * abs(ratio)), addl)
 }
 
 #' Where each record stands after the subject's latest dose
 #'
-#' The latest dose of a record is the subject's latest dose record (`EVID` 1
-#' or 4 with a positive `AMT`) at or before the record's `TIME`.
+#' Tied explicit events keep their input order. A scheduled additional dose
+#' starts a new interval at its scheduled time.
 #'
 #' @param data A mapped NMPK dataset.
-#' @return A list of two vectors the length of `data`: `time`, the time since
-#'   the latest dose, counting the doses implied by `ADDL` and `II` on its
-#'   record, and `first`, whether that dose is the subject's first. Both are
-#'   `NA` for records before the subject's first dose or when `ID`, `TIME`,
-#'   `EVID`, or `AMT` is absent.
+#' @return A list with elapsed `time`, `first` dose indicator, reference
+#'   `amount` (first dose before dosing starts), and dosing `interval`.
 #' @noRd
 since_dose <- function(data) {
   n <- nrow(data)
-  if (!all(c("ID", "TIME", "EVID", "AMT") %in% names(data))) {
-    return(list(time = rep(NA_real_, n), first = rep(NA, n)))
+  out <- list(
+    time = rep(NA_real_, n), first = rep(NA, n),
+    amount = rep(NA_real_, n), interval = rep(NA_integer_, n)
+  )
+  if (!n || !all(c("ID", "TIME", "EVID") %in% names(data))) {
+    return(out)
   }
-  id <- as.character(data$ID)
-  dosed <- is_dose(data$EVID) & !is.na(data$AMT) & data$AMT > 0
-  ord <- order(id, data$TIME, !dosed)
-  last <- cummax(ifelse(dosed[ord], seq_len(n), 0L))
-  last[last == 0] <- NA
+  period <- event_period(data)
+  ord <- order(period, data$TIME)
+  valid <- !is.na(data$ID) & is.finite(data$TIME)
+  dose <- (is_dose(data$EVID) & valid)[ord]
+  period <- period[ord]
+  last <- cummax(ifelse(dose, seq_len(n), 0L))
+  last[last == 0L] <- NA_integer_
+  last[which(period[last] != period)] <- NA_integer_
   from <- ord[last]
-  elapsed <- ifelse(id[from] == id[ord], data$TIME[ord] - data$TIME[from], NA)
+  elapsed <- data$TIME[ord] - data$TIME[from]
   repeats <- rep(0, n)
   if (all(c("ADDL", "II") %in% names(data))) {
     ii <- data$II[from]
-    repeats <- pmin(floor(elapsed / ii), data$ADDL[from])
-    repeats[!(repeats > 0 & ii > 0) %in% TRUE] <- 0
-    elapsed <- elapsed - ifelse(repeats > 0, repeats * ii, 0)
+    addl <- data$ADDL[from]
+    i <- which(
+      is.finite(ii) & ii > 0 & is.finite(elapsed) &
+        is.finite(addl) & addl > 0 & addl == floor(addl)
+    )
+    repeats[i] <- scheduled_count(elapsed[i], ii[i], addl[i])
+    elapsed[i] <- pmax(0, elapsed[i] - repeats[i] * ii[i])
+
+    # Extra doses do not cancel an earlier schedule. Revisit only schedules
+    # that extend past the next explicit dose, up to a reset or SS = 1/3.
+    starts <- i[dose[i]]
+    doses <- which(dose)
+    next_dose <- doses[match(starts, doses) + 1L]
+    restart <- !duplicated(period)
+    if ("SS" %in% names(data)) {
+      restart <- restart | (dose & data$SS[ord] %in% c(1, 3))
+    }
+    ends <- c(which(restart)[-1] - 1L, n)[cumsum(restart)[starts]]
+    times <- data$TIME[ord]
+    overlap <- which(
+      next_dose <= ends &
+        times[next_dose] < times[starts] + ii[starts] * addl[starts]
+    )
+    for (j in overlap) {
+      start <- starts[j]
+      rows <- next_dose[j]:ends[j]
+      delta <- times[rows] - times[start]
+      count <- scheduled_count(delta, ii[start], addl[start])
+      gap <- pmax(0, delta - count * ii[start])
+      newer <- which(gap < elapsed[rows])
+      target <- rows[newer]
+      from[target] <- ord[start]
+      elapsed[target] <- gap[newer]
+      repeats[target] <- count[newer]
+    }
   }
-  opening <- dosed[ord] & !duplicated(paste(id[ord], dosed[ord]))
-  first <- ifelse(is.na(elapsed), NA, opening[last] & repeats == 0)
-  out <- list(time = numeric(n), first = logical(n))
-  out$time[ord] <- elapsed
-  out$first[ord] <- first
+  changed <- diff(repeats) != 0 | (diff(from) != 0) %in% TRUE
+  out$interval[ord] <- cumsum(!duplicated(period) | dose | c(FALSE, changed))
+  if (!"AMT" %in% names(data)) {
+    return(out)
+  }
+  first <- ord[dose][match(period, period[dose])]
+  amount <- data$AMT
+  amount[!is.finite(amount) | amount <= 0] <- NA_real_
+  usable <- which(valid[ord] & !is.na(amount[from]))
+  out$time[ord[usable]] <- elapsed[usable]
+  out$first[ord[usable]] <- from[usable] == first[usable] & repeats[usable] == 0
+  from[is.na(from)] <- first[is.na(from)]
+  out$amount[ord] <- amount[from]
+  out$amount[!valid] <- NA_real_
   out
 }
 
@@ -192,8 +243,8 @@ by_design <- function(n, total) {
 
 #' Observation grouping label
 #'
-#' Labels each record with the analyte / matrix it belongs to, using `DVID` and
-#' `CMT` only when they take more than one value among observation records.
+#' Labels each record with the analyte / matrix it belongs to, using `DVID`,
+#' `CMT` and `ANALYTE` when they vary among observation records.
 #' Distribution-based checks compare like with like within this group.
 #'
 #' @param data A mapped NMPK dataset.
@@ -206,7 +257,7 @@ obs_group <- function(data) {
     rep(TRUE, nrow(data))
   }
   grp <- rep("", nrow(data))
-  for (v in intersect(c("DVID", "CMT"), names(data))) {
+  for (v in intersect(c("DVID", "CMT", "ANALYTE"), names(data))) {
     x <- data[[v]]
     if (length(unique(x[obs & !is.na(x)])) > 1) {
       grp <- paste0(grp, v, "=", x, " ")

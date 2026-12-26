@@ -13,7 +13,8 @@ run_nmpk_checks(
 )
 }
 \arguments{
-\item{data}{A data frame of a NONMEM-style (NMPK) dataset.}
+\item{data}{A NONMEM-style (NMPK) data frame. With zero rows, all checks
+and summaries are skipped.}
 
 \item{mapping}{Named character vector mapping canonical variable names to
 the columns that hold them (\code{c(ID = "USUBJID", TIME = "TAFD")}). When

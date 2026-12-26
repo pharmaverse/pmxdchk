@@ -6,7 +6,9 @@ benchmark_cases <- function() {
   c(
     cases_structure(), cases_time(), cases_dosing(), cases_observations(),
     cases_covariates(), cases_compartments(), cases_occasions(),
-    cases_pooled(), cases_exclusion()
+    cases_pooled(), cases_exclusion(), cases_time_boundaries(),
+    cases_sampling_boundaries(), cases_pooled_boundaries(),
+    cases_blq_intervals()
   )
 }
 
@@ -15,8 +17,228 @@ bench_row <- function(data, id, time, evid = 0) {
   which(data$ID == id & data$TIME == time & data$EVID == evid)
 }
 
+cases_time_boundaries <- function() {
+  unreadable <- partial <- bench_rich(1)
+  unreadable$TIME <- "unknown"
+  partial$TIME[3:5] <- c("4", "unknown", "1")
+  parsing <- c("CORE-STRUCT-002", "CORE-STRUCT-006")
+  targets <- list("CORE-STRUCT-002" = "TIME", "CORE-STRUCT-006" = "TIME")
+  timed <- c(
+    "CORE-TIME-001", "CORE-TIME-002", "CORE-TIME-003",
+    "CORE-OBS-004", "CORE-OBS-005", "CORE-STRUCT-005"
+  )
+  before <- data.frame(
+    ID = 1, PERIOD = c(1, 1, 1, 2, 2, 2, 2, 2),
+    TIME = c(0, 1, 2, 0, 0.25, 0.25, 1, 2),
+    EVID = c(1, 0, 0, 3, 0, 1, 0, 0), MDV = c(1, 0, 0, 1, 0, 1, 0, 0),
+    DV = c(0, 100, 80, 0, 1, 0, 10, 8), AMT = c(100, 0, 0, 0, 0, 10, 0, 0)
+  )
+  after <- before
+  after[5:6, ] <- before[6:5, ]
+  order_checks <- c("CORE-OBS-004", "CORE-OCC-001", "CORE-TIME-001")
+  list(
+    bench_case(
+      "time-unreadable", "CORE-TIME-001", "No usable clock",
+      paste(
+        "Every TIME was exported as unknown. The parsing and missingness",
+        "checks should report TIME. No ordering or timed comparison is",
+        "possible, even though dose and concentration values are present."
+      ),
+      unreadable, flag = parsing, targets = targets, subject = 1,
+      watch = c(parsing, timed), skip = timed
+    ),
+    bench_case(
+      "time-gap-decrease", "CORE-TIME-001", "A reversal across a missing time",
+      paste(
+        "The times in rows 3 to 5 are 4, unknown and 1. The unreadable",
+        "time is a separate issue. The next usable time still decreases."
+      ),
+      partial, flag = c(parsing, "CORE-TIME-001"), targets = targets,
+      rows = list("CORE-TIME-001" = 5), subject = 1, changed = 3:5
+    ),
+    bench_case(
+      "tie-before-dose", "CORE-OBS-004", "Sample just before a tied dose",
+      paste(
+        "After a reset, the sample precedes the dose at the same time.",
+        "It is 10% of the second period peak of 10, above the 5% cutoff.",
+        "The first period peak of 100 is not the reference."
+      ),
+      before, flag = "CORE-OBS-004", rows = list("CORE-OBS-004" = 5),
+      subject = 1, changed = 5:6, watch = order_checks
+    ),
+    bench_case(
+      "tie-after-dose", "CORE-OBS-004", "Sample just after a tied dose",
+      paste(
+        "The same reset and peaks as in the before-dose case. Only rows",
+        "5 and 6 are exchanged. The dose now precedes the sample, so it",
+        "is not a predose concentration."
+      ),
+      after, subject = 1, changed = 5:6, watch = order_checks
+    )
+  )
+}
+
+cases_sampling_boundaries <- function() {
+  data <- bench_crossover(4)
+  names(data)[names(data) == "OCC"] <- "PERIOD"
+  second <- data$ID == 5 & data$PERIOD == 2
+  blq <- bench_blq()
+  list(
+    bench_case(
+      "one-in-period-two", "CORE-OBS-006", "One sample in period 2",
+      paste(
+        "Subject 5 has ten quantifiable samples in period 1 and one in",
+        "period 2. Every other subject has ten in each. Only the second",
+        "period of subject 5 needs review."
+      ),
+      data[!second | data$TIME <= 0.5, ], flag = "CORE-OBS-006",
+      targets = list("CORE-OBS-006" = "ID=5, PERIOD=2, n_quantifiable=1"),
+      subject = 5
+    ),
+    bench_case(
+      "two-in-period-two", "CORE-OBS-006", "Exactly two samples in period 2",
+      paste(
+        "One additional sample at hour 1 brings subject 5 to the default",
+        "minimum of two quantifiable samples in period 2. This alone does",
+        "not establish that the design is adequate for a particular model."
+      ),
+      data[!second | data$TIME <= 1, ], subject = 5
+    ),
+    bench_case(
+      "blq-without-limit", "CORE-OBS-002", "BLQ flags without a limit",
+      paste(
+        "The last sample is marked BLQ. There is no LLOQ column, so a",
+        "comparison to the limit is unavailable. The location of the BLQ",
+        "in the profile can still be checked."
+      ),
+      blq[names(blq) != "LLOQ"], subject = 1,
+      watch = c("CORE-OBS-002", "CORE-OBS-003"), skip = "CORE-OBS-002"
+    )
+  )
+}
+
+cases_pooled_boundaries <- function() {
+  matched <- function(n, proportional = FALSE) {
+    id <- rep(seq_len(2 * n), each = 4)
+    second <- id > n
+    data.frame(
+      STUDYID = ifelse(second, "B", "A"), ID = id,
+      TIME = c(0, 0.99, 1.01, 2), NTIME = c(0, 1, 1, 2),
+      EVID = c(1, 0, 0, 0), MDV = c(1, 0, 0, 0),
+      AMT = c(100, 0, 0, 0) * ifelse(second & proportional, 3, 1),
+      DV = c(0, 9, 11, 8) * ifelse(second, if (proportional) 3 else 1000, 1)
+    )
+  }
+  split <- bench_rich(2)
+  split$STUDYID <- ifelse(split$ID == 1 & split$EVID == 0, "B", "A")
+  mixed <- matched(5, proportional = TRUE)
+  mixed <- mixed[!(mixed$ID %in% c(5, 10) & mixed$NTIME == 2), ]
+  late <- mixed$STUDYID == "B" & mixed$NTIME == 2
+  mixed$DV[late] <- mixed$DV[late] * 10
+  list(
+    bench_case(
+      "dose-in-other-study", "CORE-INT-001", "A dose in the wrong study",
+      paste(
+        "ID 1 has only a dose in A and only samples in B. The reused ID",
+        "makes the combined profile look complete. It cannot supply the",
+        "missing dose in B or the missing samples in A."
+      ),
+      split, flag = c(
+        "CORE-INT-001", "CORE-DOSE-003", "CORE-DOSE-004", "CORE-OBS-006"
+      ),
+      subjects = list("CORE-INT-001" = 1),
+      targets = list(
+        "CORE-DOSE-003" = "STUDYID=B, ID=1",
+        "CORE-DOSE-004" = "STUDYID=A, ID=1",
+        "CORE-OBS-006" = "STUDYID=A, ID=1, n_quantifiable=0"
+      ),
+      subject = 1
+    ),
+    bench_case(
+      "four-per-study", "CORE-INT-003", "Four subjects, eight repeated samples",
+      paste(
+        "Each study has four subjects measured twice near nominal hour 1.",
+        "Study B reports concentrations 1000 times as large. Neither time",
+        "point has five distinct subjects per study, and there are no",
+        "covariates to compare. The concentration comparison must skip."
+      ),
+      matched(4), skip = "CORE-INT-003"
+    ),
+    bench_case(
+      "five-per-study", "CORE-INT-003", "Five subjects and a unit shift",
+      paste(
+        "With one more subject in each study, both nominal times now meet",
+        "the comparison minimum. The same dose and a 1000-fold shift in",
+        "concentration warrant a review of DV/AMT."
+      ),
+      matched(5), flag = "CORE-INT-003",
+      targets = list("CORE-INT-003" = "DV/AMT")
+    ),
+    bench_case(
+      "one-matched-time", "CORE-INT-003", "Only one eligible sampling time",
+      paste(
+        "At hour 1, five subjects in each study have paired measurements.",
+        "B has three times the dose and concentration, so DV/AMT agrees.",
+        "At hour 2, the ratio differs tenfold but each study has only four.",
+        "The comparison should pass for hour 1 and omit hour 2."
+      ),
+      mixed, changed = which(late)
+    )
+  )
+}
+
+cases_blq_intervals <- function() {
+  explicit <- data.frame(
+    ID = 1, TIME = c(0, 12, 13, 23.9, 24, 25),
+    EVID = c(1, 1, 0, 0, 1, 0), MDV = c(1, 1, 0, 1, 1, 0),
+    AMT = c(100, 50, 0, 0, 100, 0), DV = c(0, 0, 6, NA, 0, 10),
+    BLQ = c(0, 0, 0, 1, 0, 0), LLOQ = 0.1
+  )
+  implied <- explicit[-5, ]
+  implied$ADDL <- c(1, 0, 0, 0, 0)
+  implied$II <- c(24, 0, 0, 0, 0)
+  reset <- implied
+  reset$EVID[2] <- 4
+  checks <- c("CORE-OBS-003", "CORE-OBS-002")
+  list(
+    bench_case(
+      "explicit-trough", "CORE-OBS-003", "Trough before an explicit dose",
+      paste(
+        "A 50 mg dose at hour 12 supplements two 100 mg doses at 0 and 24.",
+        "The BLQ at 23.9 hours ends its interval. The quantifiable sample",
+        "at hour 25 follows a new dose."
+      ),
+      explicit, subject = 1, watch = checks, changed = 4:5
+    ),
+    bench_case(
+      "scheduled-trough", "CORE-OBS-003", "Trough before a scheduled dose",
+      paste(
+        "ADDL and II encode the hour 24 dose. The extra dose at hour 12",
+        "does not cancel the scheduled dose. The BLQ at 23.9 hours is",
+        "still a trough, just as with an explicit dose at hour 24."
+      ),
+      implied, subject = 1, changed = c(1, 4),
+      watch = c(checks, "CORE-DOSE-005")
+    ),
+    bench_case(
+      "reset-cancels-repeat", "CORE-OBS-003", "Reset before a scheduled dose",
+      paste(
+        "The dose at hour 12 now resets the system. The earlier repeat",
+        "at hour 24 no longer applies. The BLQ at 23.9 hours is between",
+        "quantifiable samples at 13 and 25 hours in the same interval."
+      ),
+      reset, subject = 1, changed = c(2, 4), flag = "CORE-OBS-003",
+      rows = list("CORE-OBS-003" = 4), watch = c(checks, "CORE-DOSE-005")
+    )
+  )
+}
+
 cases_structure <- function() {
   rich <- bench_rich()
+  core <- rich[
+    order(-rich$ID, rich$TIME), c("ID", "TIME", "EVID", "MDV", "DV", "AMT")
+  ]
+  rownames(core) <- NULL
 
   no_amount <- rich[names(rich) != "AMT"]
 
@@ -82,14 +304,28 @@ cases_structure <- function() {
         "column is reported as missing and the other checks still run."
       ),
       rich[names(rich) != "MDV"],
-      flag = "CORE-STRUCT-001", subject = 1
+      flag = "CORE-STRUCT-001", targets = list("CORE-STRUCT-001" = "MDV"),
+      subject = 1
     ),
     bench_case(
       "no-amt", "CORE-STRUCT-001", "No AMT column",
       "The dose amounts were left out when the dataset was written.",
       no_amount,
-      flag = "CORE-STRUCT-001", subject = 1,
+      flag = "CORE-STRUCT-001", targets = list("CORE-STRUCT-001" = "AMT"),
+      subject = 1,
       watch = c("CORE-STRUCT-001", "CORE-OBS-005")
+    ),
+    bench_case(
+      "core-only", "CORE-STRUCT-001", "Six core variables, descending IDs",
+      paste(
+        "Only the six core variables are supplied. Each subject has one",
+        "dose and ten observations in a single block. The blocks are in",
+        "descending subject order, with time increasing within each block."
+      ),
+      core,
+      watch = c(
+        "CORE-STRUCT-001", "CORE-STRUCT-008", "CORE-DOSE-003", "CORE-DOSE-004"
+      )
     ),
     bench_case(
       "text-in-dv", "CORE-STRUCT-002", "Text in the concentration column",
@@ -98,7 +334,8 @@ cases_structure <- function() {
         "as the text BLQ. NONMEM cannot read it."
       ),
       text_dv,
-      flag = "CORE-STRUCT-002", subject = 4, changed = text_row
+      flag = "CORE-STRUCT-002", targets = list("CORE-STRUCT-002" = "DV"),
+      subject = 4, changed = text_row
     ),
     bench_case(
       "numbers-as-text", "CORE-STRUCT-002", "Numbers stored as text",
@@ -164,8 +401,8 @@ cases_structure <- function() {
         "Subject 6 has no weight. NONMEM reads a blank covariate as zero."
       ),
       no_weight,
-      flag = "CORE-STRUCT-006", subject = 6,
-      changed = which(no_weight$ID == 6)
+      flag = "CORE-STRUCT-006", targets = list("CORE-STRUCT-006" = "WT"),
+      subject = 6, changed = which(no_weight$ID == 6)
     ),
     bench_case(
       "expected-blanks", "CORE-STRUCT-006", "Blanks where nothing is expected",
@@ -187,6 +424,8 @@ cases_structure <- function() {
       ),
       two_resets,
       flag = c("CORE-STRUCT-007", "CORE-OBS-005"),
+      rows = list("CORE-STRUCT-007" = reset_rows),
+      subjects = list("CORE-OBS-005" = 2),
       subject = 2, changed = reset_rows
     ),
     bench_case(
@@ -266,7 +505,9 @@ cases_time <- function() {
       ),
       twice,
       flag = c("CORE-TIME-002", "CORE-STRUCT-005"),
-      rows = list("CORE-TIME-002" = dose_row + 0:1),
+      rows = list(
+        "CORE-TIME-002" = dose_row + 0:1, "CORE-STRUCT-005" = dose_row + 0:1
+      ),
       subject = 15, changed = dose_row + 0:1
     ),
     bench_case(
@@ -289,6 +530,7 @@ cases_time <- function() {
       early_dose,
       flag = c("CORE-TIME-003", "CORE-OBS-005"),
       rows = list("CORE-TIME-003" = early_row),
+      subjects = list("CORE-OBS-005" = 4),
       subject = 4, changed = early_row
     ),
     bench_case(
@@ -414,6 +656,7 @@ cases_dosing <- function() {
       unit_dose,
       flag = c("CORE-DOSE-002", "CORE-OBS-005"),
       rows = list("CORE-DOSE-002" = dose_row),
+      subjects = list("CORE-OBS-005" = 7),
       subject = 7, changed = dose_row
     ),
     bench_case(
@@ -435,7 +678,8 @@ cases_dosing <- function() {
       "no-dose-record", "CORE-DOSE-003", "Subject without a dose record",
       "Subject 14 has concentrations and no dose record.",
       no_dose,
-      flag = "CORE-DOSE-003", subject = 14
+      flag = "CORE-DOSE-003", subjects = list("CORE-DOSE-003" = 14),
+      subject = 14
     ),
     bench_case(
       "no-quantifiable-sample", "CORE-DOSE-004",
@@ -447,6 +691,7 @@ cases_dosing <- function() {
       ),
       no_result,
       flag = c("CORE-DOSE-004", "CORE-OBS-006"),
+      subjects = list("CORE-DOSE-004" = 20, "CORE-OBS-006" = 20),
       subject = 20, changed = which(lost)
     ),
     bench_case(
@@ -530,8 +775,7 @@ cases_dosing <- function() {
         "NONMEM accepts SS 2."
       ),
       superposed,
-      subject = 1, changed = which(second),
-      gap = "Every SS other than 0 or 1 is taken as invalid."
+      subject = 1, changed = which(second)
     )
   )
 }
@@ -549,6 +793,9 @@ cases_observations <- function() {
 
   not_done <- no_value
   not_done$MDV[value_row] <- 1
+
+  invalid_mdv <- rich
+  invalid_mdv$MDV[value_row] <- 77
 
   blq <- bench_blq()
   marked_high <- blq
@@ -620,6 +867,16 @@ cases_observations <- function() {
   rownames(one_sample) <- NULL
 
   list(
+    bench_case(
+      "invalid-mdv", "CORE-OBS-001", "Unknown MDV code",
+      paste(
+        "The 8-hour sample of subject 7 has a measured concentration,",
+        "but MDV contains the unmapped source code 77."
+      ),
+      invalid_mdv,
+      flag = "CORE-OBS-001", rows = list("CORE-OBS-001" = value_row),
+      subject = 7, changed = value_row
+    ),
     bench_case(
       "observation-without-value", "CORE-OBS-001",
       "Observation without a value",
@@ -769,7 +1026,8 @@ cases_observations <- function() {
       "One subject with a single sample",
       "Subject 5 of a richly sampled study has one sample left.",
       one_sample,
-      flag = "CORE-OBS-006", subject = 5
+      flag = "CORE-OBS-006", subjects = list("CORE-OBS-006" = 5),
+      subject = 5
     ),
     bench_case(
       "sparse-sampling", "CORE-OBS-006", "Sparse sampling",
@@ -832,7 +1090,8 @@ cases_covariates <- function() {
       "weight-typo", "CORE-COV-001", "Weight typed wrong on one record",
       "One record of subject 5 has a weight of 6.5 instead of 65.",
       weight_typo,
-      flag = "CORE-COV-001", subject = 5, changed = typo_row
+      flag = "CORE-COV-001", subjects = list("CORE-COV-001" = 5),
+      subject = 5, changed = typo_row
     ),
     bench_case(
       "sex-differs", "CORE-COV-001", "Sex differs within a subject",
@@ -841,7 +1100,8 @@ cases_covariates <- function() {
         "on, as when two subjects share an identifier in a source."
       ),
       sex_differs,
-      flag = "CORE-COV-001", subject = 4, changed = which(other)
+      flag = "CORE-COV-001", subjects = list("CORE-COV-001" = 4),
+      subject = 4, changed = which(other)
     ),
     bench_case(
       "weight-over-time", "CORE-COV-001",
@@ -853,7 +1113,8 @@ cases_covariates <- function() {
       ),
       weighed,
       subject = 1, changed = which(later),
-      watch = c("CORE-COV-001", "CORE-COV-006")
+      watch = c("CORE-COV-001", "CORE-COV-006"),
+      skip = "CORE-COV-001"
     ),
     bench_case(
       "code-mismatch", "CORE-COV-002", "Label and code disagree",
@@ -862,7 +1123,8 @@ cases_covariates <- function() {
         "so the label M maps to two codes."
       ),
       miscoded,
-      flag = "CORE-COV-002", subject = 9, changed = which(code)
+      flag = "CORE-COV-002", targets = list("CORE-COV-002" = "SEX/SEXN"),
+      subject = 9, changed = which(code)
     ),
     bench_case(
       "typical-covariates", "CORE-COV-002", "Covariates of a typical study",
@@ -881,13 +1143,15 @@ cases_covariates <- function() {
         "NATIVE HAWAIIAN OR O, BLACK OR AFRICAN AME, AMERICAN INDIAN OR A."
       ),
       truncated,
-      flag = "CORE-COV-003", subject = 1
+      flag = "CORE-COV-003", targets = list("CORE-COV-003" = "RACE"),
+      subject = 1
     ),
     bench_case(
       "height-outlier", "CORE-COV-004", "Height far from the others",
       "Subject 13 is 232 cm tall where the others are 160 to 184 cm.",
       tall,
-      flag = "CORE-COV-004", subject = 13, changed = which(tall$ID == 13)
+      flag = "CORE-COV-004", subjects = list("CORE-COV-004" = 13),
+      subject = 13, changed = which(tall$ID == 13)
     ),
     bench_case(
       "raised-enzyme", "CORE-COV-004", "One raised liver enzyme",
@@ -906,6 +1170,7 @@ cases_covariates <- function() {
       ),
       missing_code,
       flag = c("CORE-COV-005", "CORE-COV-004"),
+      subjects = list("CORE-COV-005" = 21, "CORE-COV-004" = 21),
       subject = 21, changed = which(missing_code$ID == 21)
     ),
     bench_case(
@@ -921,13 +1186,16 @@ cases_covariates <- function() {
         "goes from 62 to 128 kg."
       ),
       doubled,
-      flag = "CORE-COV-006", subject = 2, changed = which(jump)
+      flag = "CORE-COV-006", subjects = list("CORE-COV-006" = 2),
+      subject = 2, changed = which(jump)
     )
   )
 }
 
 cases_compartments <- function() {
   analytes <- bench_analytes()
+  oral <- bench_rich()
+  oral$CMT <- ifelse(oral$EVID == 1, 1, 2)
 
   no_compartment <- analytes
   blank <- which(analytes$ID == 3 & analytes$TIME %in% c(8, 12))
@@ -943,6 +1211,15 @@ cases_compartments <- function() {
 
   list(
     bench_case(
+      "oral-compartments", "CORE-CMP-001", "Dose and sample compartments",
+      paste(
+        "Oral doses enter compartment 1. All concentrations are measured",
+        "in compartment 2. The baseline weight is repeated unchanged",
+        "within each subject."
+      ),
+      oral, subject = 3, watch = c("CORE-CMP-001", "CORE-COV-001")
+    ),
+    bench_case(
       "missing-compartment", "CORE-CMP-001", "Compartment missing on records",
       "Four records of subject 3 have no CMT; every other record has one.",
       no_compartment,
@@ -957,7 +1234,8 @@ cases_compartments <- function() {
         "PARENT."
       ),
       mislabelled,
-      flag = "CORE-CMP-002", subject = 10, changed = label
+      flag = "CORE-CMP-002", targets = list("CORE-CMP-002" = "2"),
+      subject = 10, changed = label
     ),
     bench_case(
       "analyte-units", "CORE-CMP-003", "Analytes in different units",
@@ -966,7 +1244,8 @@ cases_compartments <- function() {
         "parent, so its values are about 1700 times higher."
       ),
       units,
-      flag = "CORE-CMP-003", subject = 1
+      flag = "CORE-CMP-003", targets = list("CORE-CMP-003" = c("1", "2")),
+      subject = 1
     )
   )
 }
@@ -1023,7 +1302,9 @@ cases_occasions <- function() {
         "rest occasion 1."
       ),
       mixed_up,
-      flag = "CORE-OCC-001", subject = 4, changed = mixed
+      flag = "CORE-OCC-001",
+      rows = list("CORE-OCC-001" = bench_row(mixed_up, 4, 336, evid = 1)),
+      subject = 4, changed = mixed
     )
   )
 }
@@ -1034,6 +1315,7 @@ cases_pooled <- function() {
 
   reused <- pooled
   reused$ID[second] <- reused$ID[second] - 15
+  second_start <- which(second & reused$EVID == 1)
 
   labels <- pooled
   labels$SEX[second] <- ifelse(labels$SEX[second] == "M", "Male", "Female")
@@ -1043,6 +1325,10 @@ cases_pooled <- function() {
 
   units <- pooled
   units$DV[second] <- units$DV[second] * 1000
+
+  proportional <- pooled
+  proportional$AMT[second] <- proportional$AMT[second] * 3
+  proportional$DV[second] <- proportional$DV[second] * 3
 
   list(
     bench_case(
@@ -1059,6 +1345,13 @@ cases_pooled <- function() {
         "CORE-INT-001", "CORE-STRUCT-005", "CORE-STRUCT-008",
         "CORE-TIME-001", "CORE-TIME-002", "CORE-COV-001"
       ),
+      rows = list(
+        "CORE-STRUCT-005" = seq_len(nrow(reused)),
+        "CORE-STRUCT-008" = second_start,
+        "CORE-TIME-001" = second_start,
+        "CORE-TIME-002" = which(reused$EVID == 1)
+      ),
+      subjects = list("CORE-INT-001" = 1:15, "CORE-COV-001" = 1:15),
       subject = 1, changed = which(second)
     ),
     bench_case(
@@ -1079,13 +1372,24 @@ cases_pooled <- function() {
       ),
       labels,
       flag = c("CORE-INT-002", "CORE-COV-002"),
+      targets = list("CORE-INT-002" = "SEX", "CORE-COV-002" = "SEX/SEXN"),
       changed = which(second)
     ),
     bench_case(
       "weight-in-pounds", "CORE-INT-003", "Weight in pounds in one study",
       "Weight is in kilograms in one study and in pounds in the other.",
       pounds,
-      flag = "CORE-INT-003", changed = which(second)
+      flag = "CORE-INT-003", targets = list("CORE-INT-003" = "WT"),
+      changed = which(second)
+    ),
+    bench_case(
+      "pooled-dose-levels", "CORE-INT-003", "Different doses across studies",
+      paste(
+        "Study B uses a threefold higher dose than study A. The units",
+        "and sampling schedule are the same, and concentrations rise",
+        "in proportion to the dose."
+      ),
+      proportional, watch = c("CORE-INT-003", "CORE-OBS-005", "CORE-DOSE-002")
     ),
     bench_case(
       "concentration-units-by-study", "CORE-INT-003",
@@ -1095,11 +1399,8 @@ cases_pooled <- function() {
         "ng/mL, so its values are 1000 times higher at the same dose."
       ),
       units,
-      flag = "CORE-INT-003", changed = which(second),
-      gap = paste(
-        "Only covariates are compared between studies. Concentrations",
-        "per unit of dose are not."
-      )
+      flag = "CORE-INT-003", targets = list("CORE-INT-003" = "DV/AMT"),
+      changed = which(second)
     )
   )
 }

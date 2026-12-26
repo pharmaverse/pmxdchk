@@ -32,3 +32,13 @@ test_that("CORE-CMP-003 flags large magnitude differences across DVID", {
   res <- check_cmp_magnitude(data, default_thresholds())
   expect_equal(res$status, "flag")
 })
+
+test_that("CORE-CMP-003 runs without labels or an outlier reference group", {
+  data <- make_multianalyte_nmpk()
+  data <- data[data$ID == 1, ]
+  data$DV[data$DVID %in% 2] <- 1e-5
+  results <- attr(run_nmpk_checks(data), "results")
+  expect_equal(results[["CORE-CMP-002"]]$status, "skip")
+  expect_equal(results[["CORE-OBS-005"]]$status, "skip")
+  expect_equal(results[["CORE-CMP-003"]]$status, "flag")
+})

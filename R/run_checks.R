@@ -56,7 +56,8 @@ threshold_specs <- function() {
       "outlier_min_n", 5, "Min values to assess outliers",
       paste(
         "Concentration and covariate outliers are assessed only among at",
-        "least this many values (CORE-OBS-005, CORE-COV-004)."
+        "least this many values. Cross-study DV/AMT comparisons require",
+        "this many subjects per study and time group."
       ),
       min = 3, advanced = TRUE
     ),
@@ -79,8 +80,8 @@ threshold_specs <- function() {
     spec(
       "study_median_fold", 2, "Cross-study median ratio",
       paste(
-        "A covariate whose highest and lowest study medians differ by more",
-        "than this factor is flagged (CORE-INT-003)."
+        "Flags a ratio above this factor for covariate or dose-normalized",
+        "concentration medians across studies (CORE-INT-003)."
       ),
       min = 1, step = 0.5, advanced = TRUE
     ),
@@ -110,7 +111,9 @@ threshold_specs <- function() {
 #'   outliers are assessed; `cov_change_frac`, the relative change of a
 #'   time-varying covariate between two records; `rate_dur_tolerance`, the
 #'   relative difference allowed between `AMT / RATE` and `DUR`;
-#'   `study_median_fold`, the ratio of covariate medians between studies; and
+#'   `study_median_fold`, the ratio of study medians for covariates or
+#'   dose-normalized concentrations (at least `outlier_min_n` subjects
+#'   per study in each concentration group); and
 #'   `analyte_magnitude_fold`, the ratio of median concentrations between
 #'   analytes.
 #' @export
@@ -193,7 +196,8 @@ resolve_thresholds <- function(thresholds) {
 #' check is run on every dataset; a check that does not apply, for example an
 #' infusion check on a dataset without `RATE`, reports that it was skipped.
 #'
-#' @param data A data frame of a NONMEM-style (NMPK) dataset.
+#' @param data A NONMEM-style (NMPK) data frame. With zero rows, all checks
+#'   and summaries are skipped.
 #' @param dataset Optional name of the dataset, shown in reports and exports.
 #'   By default the name of the object passed as `data`.
 #' @param mapping Named character vector mapping canonical variable names to
@@ -251,7 +255,9 @@ run_nmpk_checks <- function(data, mapping = NULL,
 
   findings <- results_to_tibble(results)
   inferred <- results[["CORE-STUDYTYPE-001"]]$summary_table
-  attr(findings, "study_type") <- inferred$study_type[inferred$applicable]
+  attr(findings, "study_type") <- as.character(
+    inferred$study_type[inferred$applicable]
+  )
   attr(findings, "dataset") <- dataset
   attr(findings, "thresholds") <- thresholds
   attr(findings, "run_time") <- Sys.time()
@@ -320,6 +326,9 @@ order_checks <- function(registry) {
 #' @noRd
 run_one_check <- function(spec, dataset, results, thresholds) {
   data <- dataset$data
+  if (!nrow(data)) {
+    return(finalize_result(spec, result_skip("The dataset has no data rows.")))
+  }
   blocked <- intersect(spec$requires, names(results))
   blocked <- blocked[vapply(
     results[blocked], function(r) r$status %in% c("skip", "error"), logical(1)
@@ -337,6 +346,9 @@ run_one_check <- function(spec, dataset, results, thresholds) {
       "Skipped: required variable(s) absent (",
       paste(missing_vars, collapse = ", "), ")."
     ))))
+  }
+  if ("TIME" %in% spec$min_vars && !any(is.finite(data$TIME))) {
+    return(finalize_result(spec, result_skip("No usable TIME values.")))
   }
 
   args <- list(data, thresholds)

@@ -16,7 +16,9 @@ as a fraction of Cmax; \code{outlier_min_n}, the smallest group in which
 outliers are assessed; \code{cov_change_frac}, the relative change of a
 time-varying covariate between two records; \code{rate_dur_tolerance}, the
 relative difference allowed between \code{AMT / RATE} and \code{DUR};
-\code{study_median_fold}, the ratio of covariate medians between studies; and
+\code{study_median_fold}, the ratio of study medians for covariates or
+dose-normalized concentrations (at least \code{outlier_min_n} subjects
+per study in each concentration group); and
 \code{analyte_magnitude_fold}, the ratio of median concentrations between
 analytes.
 }

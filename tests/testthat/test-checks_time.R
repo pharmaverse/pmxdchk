@@ -3,6 +3,42 @@ test_that("CORE-TIME-001 passes on ordered TIME", {
   expect_equal(res$status, "pass")
 })
 
+test_that("time checks skip an entirely unusable clock", {
+  data <- make_clean_nmpk()
+  data$TIME <- "not numeric"
+  data$OCC <- 1
+  findings <- run_nmpk_checks(data)
+  status <- stats::setNames(findings$status, findings$check_id)
+  expect_equal(status[["CORE-STRUCT-002"]], "flag")
+  expect_true(all(status[startsWith(names(status), "CORE-TIME-")] == "skip"))
+  expect_equal(status[["CORE-OCC-001"]], "skip")
+  expect_equal(status[["CORE-STRUCT-005"]], "skip")
+  expect_equal(status[["CORE-DOSE-001"]], "pass")
+})
+
+test_that("invalid times do not hide a decrease or create phantom rows", {
+  data <- make_clean_nmpk()
+  data$TIME[2:4] <- c(6, NA, 4)
+  result <- check_time_nondecreasing(data, default_thresholds())
+  expect_equal(result$n_flagged, 1L)
+  expect_equal(result$flagged_records$TIME, 4)
+  data$EVID[3] <- 3
+  reset <- check_time_nondecreasing(data, default_thresholds())
+  expect_equal(reset$status, "pass")
+})
+
+test_that("a crossover can use PERIOD instead of OCC", {
+  data <- bench_crossover(4)
+  names(data)[names(data) == "OCC"] <- "PERIOD"
+  findings <- run_nmpk_checks(data)
+  expect_length(findings$check_id[findings$status == "flag"], 0L)
+  data$EVID[data$EVID == 4] <- 1
+  findings <- run_nmpk_checks(data)
+  expect_equal(findings$check_id[findings$status == "flag"], "CORE-OCC-001")
+  data$TIME[3] <- data$TIME[2]
+  expect_equal(check_struct_duplicate_records(data, list())$n_flagged, 2L)
+})
+
 test_that("CORE-TIME-001 flags a decreasing TIME within a subject", {
   data <- make_clean_nmpk()
   data$TIME[3] <- 0.5 # subject 1: 0, 1, 0.5, 4 -> decrease at row 3

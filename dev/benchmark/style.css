@@ -16,13 +16,13 @@ code { font-size: 13px; color: #48525c; }
 .hero h1 { margin: 2px 0 0; font-size: 24px; }
 .tag { font-size: 12px; font-weight: 700; letter-spacing: .05em;
   text-transform: uppercase; color: var(--brand); }
-.stats { display: flex; gap: 28px; }
+.stats { display: flex; flex-wrap: wrap; gap: 12px 28px; }
 .stat b { display: block; font-size: 22px; line-height: 1.1; }
 .stat span { font-size: 12px; color: var(--muted); }
 main { max-width: 1040px; margin: 0 auto; padding: 20px 24px 60px; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px;
   padding: 16px 20px; margin-bottom: 18px; }
-.panel h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px;
+.panel h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px;
   font-size: 18px; }
 .ask { border-left: 4px solid var(--brand); }
 .ask p { margin: 4px 0; }
@@ -30,13 +30,18 @@ main { max-width: 1040px; margin: 0 auto; padding: 20px 24px 60px; }
 .chip { display: inline-block; padding: 1px 10px; border-radius: 12px;
   font-size: 12px; font-weight: 600; border: 1px solid var(--line);
   background: var(--soft); color: #48525c; white-space: nowrap; }
-.chip.flag, .chip.needs-rework, .chip.differs { background: #fde8e8;
+.chip.flag, .chip.needs-rework, .chip.differs, .chip.error,
+.chip.wrong-rows, .chip.wrong-ids, .chip.wrong-targets { background: #fde8e8;
   border-color: #f5b5b5; color: var(--red); }
 .chip.quiet, .chip.approved, .chip.as-expected, .chip.pass {
   background: #e3f5e8; border-color: #a9d9b6; color: var(--green); }
-.chip.in-review, .chip.known-gap { background: #fff3d6; border-color: #f0d28a;
+.chip.in-review, .chip.known-gap, .chip.skip { background: #fff3d6; border-color: #f0d28a;
   color: var(--amber); }
 .chip.real { background: #e7f1fb; border-color: #b6d4f2; color: #0b4a8f; }
+.table-scroll, #case-reviews, #reviewers { overflow-x: auto; }
+#expected table { min-width: 36rem; }
+#expected summary { white-space: nowrap; }
+#expected td:nth-child(2), #expected td:nth-child(3) { width: 17%; }
 table { border-collapse: collapse; width: 100%; margin: 8px 0;
   font-size: 13.5px; }
 th, td { text-align: left; vertical-align: top; padding: 5px 10px;
@@ -64,3 +69,14 @@ button.primary, .button.primary { background: var(--brand);
 .review-feedback.is-error { background: #fde8e8; color: var(--red); }
 .queue input { font: inherit; padding: 7px 10px; border: 1px solid #c5ccd3;
   border-radius: 6px; margin-right: 8px; }
+@media (max-width: 36rem) {
+  .top, .hero { padding: 12px; }
+  .top { flex-wrap: wrap; gap: 8px; }
+  .top nav a:first-child { margin-left: 0; }
+  .stats { gap: 12px 18px; }
+  main { padding: 12px 10px 36px; }
+  .panel { padding: 12px; }
+  .review-actions { flex-wrap: wrap; }
+  .review-question { min-width: 0; }
+  .queue input { max-width: 100%; }
+}

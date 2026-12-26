@@ -120,3 +120,18 @@ is_dose <- function(evid) {
 is_obs <- function(evid) {
   evid %in% 0
 }
+
+#' Observed values eligible for quantitative comparisons
+#'
+#' A censored record can have MDV = 0 and a numeric placeholder in DV.
+#'
+#' @param data A mapped dataset with EVID, MDV, and DV.
+#' @return One logical value per record.
+#' @noRd
+is_quantifiable <- function(data) {
+  keep <- is_obs(data$EVID) & data$MDV %in% 0 & is.finite(data$DV)
+  if ("BLQ" %in% names(data)) {
+    keep <- keep & !is_positive_flag(data$BLQ)
+  }
+  keep
+}

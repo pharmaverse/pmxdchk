@@ -51,12 +51,7 @@ run_case <- function(case, under_review = TRUE) {
   findings <- run_nmpk_checks(case$data, dataset = case$id)
   case$results <- attr(findings, "results")
   case$prepared <- attr(findings, "dataset")$data
-  case$flagged <- findings$check_id[findings$status %in% c("flag", "error")]
-  case$as_expected <- setequal(case$flagged, case$flag) && all(vapply(
-    names(case$rows), function(id) {
-      setequal(case$results[[id]]$flagged_records$.rowid, case$rows[[id]])
-    }, logical(1)
-  ))
+  case$score <- score_benchmark(case, findings)
   case$under_review <- under_review
   case
 }
@@ -93,8 +88,10 @@ kind_chip <- function(case) {
   )
 }
 verdict <- function(case) {
-  if (case$as_expected) {
+  if (case$score$as_expected) {
     "As expected"
+  } else if (length(case$score$problems$errors)) {
+    "Error"
   } else if (!is.null(case$gap)) {
     "Known gap"
   } else {
@@ -159,7 +156,10 @@ write_page <- function(page, ...) {
 }
 
 case_plot <- function(case) {
-  flagged_rows <- unlist(lapply(case$results[case$flagged], function(r) {
+  if (!any(is.finite(case$prepared$TIME))) {
+    return(tags$p(class = "small", "No usable TIME values for a profile."))
+  }
+  flagged_rows <- unlist(lapply(case$results[case$score$flagged], function(r) {
     r$flagged_records$.rowid
   }))
   plot <- if (is.null(case$subject)) {
@@ -212,7 +212,15 @@ csv_link <- function(case) {
 }
 
 case_outcome <- function(case) {
-  ids <- union(case$watch, case$flagged)
+  score <- case$score
+  ids <- union(names(score$expected), union(score$flagged, score$problems$errors))
+  show_set <- function(label, values) {
+    text <- if (length(values)) paste(values, collapse = ", ") else "none"
+    if (length(values) <= 8L) {
+      return(tags$div(paste0(label, ": ", text)))
+    }
+    tags$details(tags$summary(paste0(label, " (", length(values), ")")), text)
+  }
   tags$table(
     tags$thead(tags$tr(
       tags$th("Check"), tags$th("Expected"), tags$th("Result"),
@@ -220,10 +228,30 @@ case_outcome <- function(case) {
     )),
     tags$tbody(lapply(ids, function(id) {
       result <- case$results[[id]]
+      expected <- score$expected[id]
+      if (is.na(expected)) expected <- "no flag"
+      assert_rows <- id %in% names(case$rows)
+      assert_subjects <- id %in% names(case$subjects)
+      assert_targets <- id %in% names(case$targets)
       tags$tr(
         tags$td(check_label(id)),
-        tags$td(if (id %in% case$flag) "flag" else "no flag"),
-        tags$td(chip(result$status)),
+        tags$td(
+          expected,
+          if (assert_rows) show_set("Rows", case$rows[[id]]),
+          if (assert_subjects) show_set("IDs", case$subjects[[id]]),
+          if (assert_targets) show_set("Targets", case$targets[[id]])
+        ),
+        tags$td(
+          chip(if (is.null(result)) "missing" else result$status),
+          if (assert_rows) {
+            show_set("Rows", result$flagged_records[[".rowid"]])
+          },
+          if (assert_subjects) show_set("IDs", result$subjects),
+          if (assert_targets) show_set("Targets", benchmark_targets(result)),
+          if (id %in% score$problems$wrong_rows) chip("Wrong rows"),
+          if (id %in% score$problems$wrong_subjects) chip("Wrong IDs"),
+          if (id %in% score$problems$wrong_targets) chip("Wrong targets")
+        ),
         tags$td(result$message)
       )
     }))
@@ -279,7 +307,9 @@ review_form <- function(case) {
     ),
     question(
       "q_expected", "Expected result", "#expected",
-      if (length(case$flag) > 0) {
+      if (length(case$skip)) {
+        "Do you agree with the required skips and the other expected results?"
+      } else if (length(case$flag) > 0) {
         "Would you agree that these checks should flag it, and no others?"
       } else {
         "Would you agree that no check should flag this dataset?"
@@ -297,24 +327,20 @@ review_form <- function(case) {
     ),
     tags$p(
       class = "small",
-      "Drafts save automatically in this browser. Submitting opens GitHub",
-      "with your review filled in and moves this page to the next case. On",
-      "GitHub, select Start discussion to publish the review under your",
-      "account, then close that browser tab. Leave the discussion itself",
-      "open: it is where the case is talked about. Skip a case you cannot",
-      "judge."
+      "Drafts save in this browser for this case version. Only a published",
+      "GitHub discussion counts as a review. Skip a case you cannot judge."
     ),
     tags$p(class = "review-feedback", hidden = NA),
     tags$div(
       class = "review-prepared", hidden = NA,
-      tags$textarea(readonly = NA),
+      tags$textarea(readonly = NA, `aria-label` = "Review text for GitHub"),
       tags$a(class = "button", href = paste0("review/next/?after=", case$id),
              "Next case")
     ),
     tags$div(
       class = "review-actions",
       tags$button(type = "button", class = "review-skip", "Skip"),
-      tags$button(type = "submit", class = "primary", "Submit and next")
+      tags$button(type = "submit", class = "primary", "Open GitHub draft")
     )
   )
 }
@@ -334,8 +360,8 @@ case_page <- function(case) {
       tags$div(
         class = "stats",
         tags$div(
-          class = "stat", tags$b(length(unique(case$data$ID))),
-          tags$span("subjects")
+          class = "stat", tags$b(length(unique(stats::na.omit(case$data$ID)))),
+          tags$span("distinct IDs")
         ),
         tags$div(
           class = "stat", tags$b(format(nrow(case$data), big.mark = ",")),
@@ -394,7 +420,7 @@ case_page <- function(case) {
               )
             }
           ),
-          case_records(case)
+          tags$div(class = "table-scroll", case_records(case))
         ),
         tags$p(
           class = "small", csv_link(case), " to load it in the ",
@@ -411,6 +437,11 @@ case_page <- function(case) {
               "Every check that flags this dataset is listed, and the check",
               "that flagged most of it before the rules were revised."
             )
+          } else if (length(case$skip)) {
+            paste(
+              "A skip means that the comparison cannot be made. It does",
+              "not count as a pass. Only the listed flags are expected."
+            )
           } else if (length(case$flag) > 0) {
             "Every check that flags this dataset is listed. No other may flag."
           } else {
@@ -420,7 +451,7 @@ case_page <- function(case) {
             )
           }
         ),
-        case_outcome(case),
+        tags$div(class = "table-scroll", case_outcome(case)),
         if (!is.null(case$gap)) {
           tags$p(
             tags$strong("Known gap. "),
@@ -491,18 +522,25 @@ coverage_table <- function() {
     as.integer(table(factor(unlist(ids), levels = checks$check_id)))
   }
   must_flag <- count(lapply(under_review, function(case) case$flag))
-  must_not <- count(lapply(under_review, function(case) {
-    setdiff(case$watch, case$flag)
+  must_pass <- count(lapply(under_review, function(case) {
+    setdiff(case$watch, c(case$flag, case$skip))
   }))
+  must_skip <- count(lapply(under_review, function(case) case$skip))
+  exact_rows <- count(lapply(under_review, function(case) names(case$rows)))
+  exact_ids <- count(lapply(under_review, function(case) names(case$subjects)))
+  targets <- count(lapply(under_review, function(case) names(case$targets)))
   tags$table(
     tags$thead(tags$tr(
-      tags$th("Check"), tags$th("Cases it must flag"),
-      tags$th("Cases it must not flag")
+      tags$th("Check"), tags$th("Must flag"), tags$th("Must pass"),
+      tags$th("Must skip"), tags$th("Exact rows"), tags$th("Exact IDs"),
+      tags$th("Summary targets")
     )),
     tags$tbody(lapply(seq_len(nrow(checks)), function(i) {
       tags$tr(
         tags$td(check_label(checks$check_id[i])),
-        tags$td(must_flag[i]), tags$td(must_not[i])
+        tags$td(must_flag[i]), tags$td(must_pass[i]),
+        tags$td(must_skip[i]), tags$td(exact_rows[i]),
+        tags$td(exact_ids[i]), tags$td(targets[i])
       )
     }))
   )
@@ -523,9 +561,15 @@ for (case in cases) {
   write_page(case_page(case), paste0(case$id, ".html"))
 }
 
-n_expected <- sum(vapply(under_review, function(c) c$as_expected, logical(1)))
+matched <- vapply(under_review, function(c) c$score$as_expected, logical(1))
+positive <- vapply(under_review, function(c) length(c$flag) > 0, logical(1))
+localized <- vapply(under_review, function(c) length(c$rows) > 0, logical(1))
+score_text <- function(subset) {
+  paste0(sum(matched[subset]), "/", sum(subset))
+}
+n_expected <- sum(matched)
 n_gaps <- sum(vapply(under_review, function(case) {
-  !case$as_expected && !is.null(case$gap)
+  !case$score$as_expected && !is.null(case$gap)
 }, logical(1)))
 n_checks <- sum(catalogue$kind == "check")
 n_covered <- length(unique(unlist(lapply(under_review, function(case) {
@@ -570,6 +614,22 @@ write_page(page(
         "package does not give yet."
       ),
       tags$p(
+        tags$strong("Matched cases. "),
+        paste0(
+          "Must flag: ", score_text(positive),
+          ". Must stay quiet: ", score_text(!positive),
+          ". Cases with exact row expectations: ", score_text(localized), "."
+        )
+      ),
+      tags$p(
+        "Each case must match the complete set of flags and any specified",
+        "row numbers, subject IDs or targets (study and period keys,",
+        "variables, pairs or DVIDs). Watched checks must run unless a skip is",
+        "explicitly expected. Any execution error fails the case. These",
+        "are regression results, not estimates of clinical sensitivity or",
+        "specificity."
+      ),
+      tags$p(
         "The cases are constructed, so each needs the judgment of someone",
         "who works with population PK data. ",
         tags$a(class = "button primary", href = "review/", "Review the cases")
@@ -579,7 +639,7 @@ write_page(page(
       tags$section(
         class = "panel", id = domain,
         tags$h2(domains[[domain]]),
-        domain_table(domain)
+        tags$div(class = "table-scroll", domain_table(domain))
       )
     }),
     tags$section(
@@ -591,15 +651,22 @@ write_page(page(
         "routine clinical care ship with R. Each flag that remains on them",
         "is something a reviewer would look at."
       ),
-      case_table(Filter(function(case) !case$under_review, cases))
+      tags$div(
+        class = "table-scroll",
+        case_table(Filter(function(case) !case$under_review, cases))
+      )
     ),
     tags$section(
       class = "panel",
       tags$h2("Coverage"),
       tags$p(
-        class = "small", "A check with 0 in both columns has no case yet."
+        class = "small",
+        "Counts of explicit expectations per check. A zero under Must pass",
+        "means no negative control explicitly requires a completed pass.",
+        "The last three columns count flags checked against specific",
+        "records, subjects or summary targets."
       ),
-      coverage_table()
+      tags$div(class = "table-scroll", coverage_table())
     )
   )
 ), "index.html")
@@ -671,9 +738,9 @@ write_page(page(
           "say why in the comments."
         ),
         tags$li(
-          "Select Submit and next. In the GitHub tab, select Start",
-          "discussion, then close that browser tab. Leave the discussion",
-          "itself open."
+          "Select Open GitHub draft, then Start discussion on GitHub.",
+          "Return here and select Next case. Opening the draft alone does",
+          "not publish your review."
         ),
         tags$li("Select Skip for a case you cannot judge.")
       ),
@@ -691,7 +758,8 @@ write_page(page(
         "about there. A case that a reviewer does not approve is reworked",
         "and gets a new version. Its earlier reviews are kept and no longer",
         "count, and Start reviewing offers the new version to its earlier",
-        "reviewers first. To change your mind about a case that was not",
+        "reviewers first. Cases waiting for a second opinion come next.",
+        "To change your mind about a case that was not",
         "reworked, open it from the status table and submit the form again:",
         "your latest review is the one that counts."
       )
@@ -704,7 +772,7 @@ write_page(page(
     tags$section(
       class = "panel",
       tags$h2("Status"),
-      case_table(under_review, up = "../")
+      tags$div(class = "table-scroll", case_table(under_review, up = "../"))
     )
   )
 ), "review", "index.html")
@@ -727,8 +795,8 @@ write_page(page(
       tags$div(
         class = "queue-done", hidden = NA,
         tags$p(
-          "There is no case left for you to review. Thank you for every",
-          "review."
+          "No more cases in this round. Unpublished drafts are still",
+          "available on their case pages."
         ),
         tags$a(class = "button", href = "../", "Back to the review page")
       ),

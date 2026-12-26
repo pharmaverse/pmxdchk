@@ -1,34 +1,14 @@
 #' Add the bookkeeping columns used by the review modules
 #'
 #' @param data A mapped NMPK dataset.
-#' @return `data` with `.rowid` (row number, matching the check results) and
-#'   `.group` (see `obs_group()`).
+#' @return `data` with `.rowid` (row number, matching the check results),
+#'   `.period` (clock sequence) and `.group` (see `obs_group()`).
 #' @noRd
 add_review_columns <- function(data) {
   data[[".rowid"]] <- seq_len(nrow(data))
   data[[".group"]] <- obs_group(data)
+  data[[".period"]] <- event_period(data)
   data
-}
-
-#' Time after the most recent dose
-#'
-#' @param id Subject identifier.
-#' @param time Numeric time.
-#' @param is_dose Logical; `TRUE` on dose records.
-#' @return Time since the subject's latest dose record at or before each
-#'   record; `NA` before the first dose. Doses implied by `ADDL` are not
-#'   expanded.
-#' @noRd
-time_after_dose <- function(id, time, is_dose) {
-  out <- rep(NA_real_, length(time))
-  for (idx in split(seq_along(time), id)) {
-    idx <- idx[order(time[idx], !is_dose[idx])]
-    dose_time <- ifelse(is_dose[idx], time[idx], -Inf)
-    dose_time[is.na(dose_time)] <- -Inf
-    last <- cummax(dose_time)
-    out[idx] <- ifelse(is.finite(last), time[idx] - last, NA_real_)
-  }
-  out
 }
 
 #' Shared look of the review plots
@@ -89,8 +69,8 @@ dose_lines <- function(doses) {
 
 #' Concentration-time profile of one subject
 #'
-#' @param sub The subject's records, with `TIME`, `DV`, `EVID`, `.group`, and a
-#'   logical `flagged` column.
+#' @param sub The subject's records with review columns from
+#'   `add_review_columns()` and a logical `flagged` column.
 #' @param subject Subject identifier, for the title.
 #' @param log_y Whether to draw the concentration axis on a log scale.
 #' @return A ggplot, or `NULL` when the subject has no observation to plot.
@@ -111,8 +91,10 @@ plot_subject_profile <- function(sub, subject, log_y = TRUE) {
   }
   grouped <- length(unique(obs$.group)) > 1
 
-  p <- ggplot2::ggplot(obs, ggplot2::aes(x = .data$TIME, y = .data$DV)) +
-    dose_lines(doses)
+  p <- ggplot2::ggplot(obs, ggplot2::aes(
+    x = .data$TIME, y = .data$DV,
+    group = interaction(.data$.period, .data$.group, drop = TRUE)
+  )) + dose_lines(doses)
   p <- p + if (grouped) {
     list(
       ggplot2::geom_line(ggplot2::aes(color = .data$.group)),
@@ -178,7 +160,11 @@ plot_population_profile <- function(data, time_axis = "first", color_by = "",
     stringsAsFactors = FALSE
   )
   if (time_axis == "last") {
-    d$time <- time_after_dose(id, time, is_dose)
+    since <- since_dose(data)
+    d$time <- since$time
+    d$period <- since$interval
+  } else {
+    d$period <- event_period(data)
   }
   d$color <- if (color_by == "dose") {
     amt <- suppressWarnings(as.numeric(data$AMT))
@@ -201,16 +187,10 @@ plot_population_profile <- function(data, time_axis = "first", color_by = "",
   d <- d[order(d$id, d$time), ]
 
   colored <- !all(is.na(d$color))
-  mapping <- if (colored) {
-    ggplot2::aes(
-      x = .data$time, y = .data$dv,
-      group = interaction(.data$id, .data$group), color = .data$color
-    )
-  } else {
-    ggplot2::aes(
-      x = .data$time, y = .data$dv, group = interaction(.data$id, .data$group)
-    )
-  }
+  mapping <- ggplot2::aes(
+    x = .data$time, y = .data$dv,
+    group = interaction(.data$period, .data$group, drop = TRUE)
+  )
   p <- ggplot2::ggplot(d, mapping) +
     ggplot2::geom_line(alpha = 0.35) +
     ggplot2::geom_point(size = 0.8, alpha = 0.5) +
@@ -220,7 +200,8 @@ plot_population_profile <- function(data, time_axis = "first", color_by = "",
     ) +
     theme_review()
   if (colored) {
-    p <- p + scale_color_review(d$color) + ggplot2::guides(
+    p <- p + ggplot2::aes(color = .data$color) +
+      scale_color_review(d$color) + ggplot2::guides(
       color = ggplot2::guide_legend(override.aes = list(alpha = 1))
     )
   }
@@ -270,8 +251,10 @@ plot_finding_profiles <- function(data, ids, flagged_rows = integer(),
   doses <- d[evid %in% c(1, 4) & !is.na(d$TIME), , drop = FALSE]
   grouped <- length(unique(obs$.group)) > 1
 
-  p <- ggplot2::ggplot(obs, ggplot2::aes(x = .data$TIME, y = .data$DV)) +
-    dose_lines(doses)
+  p <- ggplot2::ggplot(obs, ggplot2::aes(
+    x = .data$TIME, y = .data$DV,
+    group = interaction(.data$.period, .data$.group, drop = TRUE)
+  )) + dose_lines(doses)
   p <- p + if (grouped) {
     list(
       ggplot2::geom_line(ggplot2::aes(color = .data$.group)),

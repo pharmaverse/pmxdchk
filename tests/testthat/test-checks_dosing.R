@@ -41,6 +41,18 @@ test_that("CORE-DOSE-004 flags dosed subjects without quantifiable obs", {
   expect_true(1 %in% res$subject_list$ID)
 })
 
+test_that("a dose and samples in different studies cannot cover each other", {
+  data <- bench_rich(2)
+  data$STUDYID <- ifelse(data$ID == 1 & data$EVID == 0, "B", "A")
+  th <- default_thresholds()
+  missing_dose <- check_dose_obs_no_dose(data, th)
+  missing_obs <- check_dose_dose_no_obs(data, th)
+  expect_equal(missing_dose$subject_list$STUDYID, "B")
+  expect_equal(missing_obs$subject_list$STUDYID, "A")
+  expect_equal(missing_dose$subject_list$ID, 1)
+  expect_equal(missing_obs$subject_list$ID, 1)
+})
+
 test_that("CORE-DOSE-005 flags negative ADDL", {
   data <- make_multidose_nmpk()
   data$ADDL[data$EVID == 1][1] <- -2
@@ -75,6 +87,38 @@ test_that("CORE-DOSE-007 flags SS=1 on a non-dose record", {
 test_that("CORE-DOSE-007 skips without SS", {
   res <- check_dose_ss(make_clean_nmpk(), default_thresholds())
   expect_equal(res$status, "skip")
+})
+
+test_that("CORE-DOSE-007 validates the steady-state event and interval", {
+  data <- tibble::tibble(
+    EVID = c(1, 4, 1, 0, 1, 1, 1, 1),
+    SS = c(1, 2, 3, 2, 2, 3, 4, 0),
+    AMT = c(100, 100, 100, 0, 100, 100, 100, 100),
+    II = c(12, 24, 24, 24, NA, 0, 24, 0),
+    .rowid = 1:8
+  )
+  th <- default_thresholds()
+  expect_equal(check_dose_ss(data, th)$flagged_records$.rowid, 4:7)
+  data$II <- NULL
+  expect_equal(check_dose_ss(data, th)$flagged_records$.rowid, 1:7)
+})
+
+test_that("steady-state constant input allows zero AMT and zero II together", {
+  data <- tibble::tibble(
+    EVID = c(1, 4, 1, 1, 1, 1, 1, 1),
+    SS = c(1, 2, 1, 0, 1, 1, 1, 1),
+    AMT = 0, RATE = c(10, -1, 0, 10, -2, 10, 10, 10),
+    II = c(0, 0, 0, 0, 0, 12, 0, 0),
+    ADDL = c(0, 0, 0, 0, 0, 0, 1, NA),
+    .rowid = 1:8
+  )
+  th <- default_thresholds()
+  expect_equal(check_dose_amt_validity(data, th)$flagged_records$.rowid, 4:7)
+  expect_equal(check_dose_ss(data, th)$flagged_records$.rowid, 5:7)
+  data$II <- NULL
+  expect_equal(check_dose_amt_validity(data, th)$flagged_records$.rowid,
+               c(4, 5, 7))
+  expect_equal(check_dose_ss(data, th)$flagged_records$.rowid, c(5, 7))
 })
 
 test_that("CORE-DOSE-002 does not flag ordinary dose levels", {

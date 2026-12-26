@@ -17,9 +17,13 @@ check_obs_mdv_dv <- function(data, thresholds) {
 
   issue <- rep(NA_character_, nrow(data))
   issue[which(mdv == 1 & is_obs(evid) & has_dv)] <- "MDV = 1 with a DV value"
-  issue[which(is_dose & mdv == 0)] <- "dose record with MDV = 0"
+  issue[which(evid %in% c(2, 3) & mdv %in% c(0, 100))] <-
+    "non-observation event with observed MDV"
+  issue[which(is_dose & mdv %in% c(0, 100))] <- "dose record with observed MDV"
   issue[which(is_dose & has_dv)] <- "dose record with a DV value"
   issue[which(mdv == 0 & is.na(dv))] <- "MDV = 0 with missing DV"
+  issue[which(mdv == 100 & is.na(dv))] <- "MDV = 100 with missing DV"
+  issue[!is.na(mdv) & !mdv %in% c(0, 1, 100, 101)] <- "invalid MDV code"
   flagged <- which(!is.na(issue))
 
   if (length(flagged) == 0) {
@@ -39,10 +43,9 @@ check_obs_mdv_dv <- function(data, thresholds) {
 
 #' CORE-OBS-004: Predose concentration descriptive review
 #'
-#' Flags quantifiable observations taken at or before the subject's first dose
-#' (TIME <= 0 for subjects without a dose record) whose concentration exceeds
-#' `thresholds$predose_cmax_frac` of that subject's highest post-dose
-#' concentration for the same analyte / compartment.
+#' Flags quantifiable observations before the first dose in a time sequence
+#' whose concentration exceeds `thresholds$predose_cmax_frac` of the
+#' highest post-dose concentration for that subject and analyte / compartment.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list; uses `predose_cmax_frac`.
@@ -51,23 +54,31 @@ check_obs_mdv_dv <- function(data, thresholds) {
 check_obs_predose <- function(data, thresholds) {
   time <- data$TIME
   evid <- data$EVID
-  mdv <- data$MDV
   dv <- data$DV
-  id <- as.character(data$ID)
-
-  is_dose <- is_dose(evid) & !is.na(time)
-  first_dose <- tapply(time[is_dose], id[is_dose], min)[id]
-  first_dose[is.na(first_dose)] <- 0
-  quant <- which(is_obs(evid) & mdv == 0 & !is.na(dv) & dv > 0 & !is.na(time))
-  predose <- quant[time[quant] <= first_dose[quant]]
+  period <- event_period(data)
+  doses <- which(is_dose(evid) & is.finite(time) & !is.na(data$ID))
+  if (!length(doses)) {
+    return(result_skip("No timed dose available for a predose comparison."))
+  }
+  doses <- doses[order(time[doses])]
+  first <- doses[match(period, period[doses])]
+  quant <- which(
+    is_quantifiable(data) & dv > 0 & is.finite(time) & !is.na(first)
+  )
+  at <- time[first[quant]]
+  before <- time[quant] < at | (time[quant] == at & quant < first[quant])
+  predose <- quant[before]
   if (length(predose) == 0) {
     return(result_pass("No quantifiable predose concentrations."))
   }
 
-  key <- paste(id, obs_group(data))
+  key <- paste(period, obs_group(data))
   post <- setdiff(quant, predose)
   cmax <- tapply(dv[post], key[post], max)[key[predose]]
   ratio <- dv[predose] / as.numeric(cmax)
+  if (!any(is.finite(ratio))) {
+    return(result_skip("No post-dose Cmax for the predose samples."))
+  }
   hit <- which(ratio > thresholds$predose_cmax_frac)
   if (length(hit) == 0) {
     return(result_pass(paste0(
@@ -91,9 +102,9 @@ check_obs_predose <- function(data, thresholds) {
 #'
 #' Flags quantifiable observations whose log-concentration is a robust
 #' (MAD-based) outlier among observations of the same analyte / compartment and
-#' nominal time (analyte / compartment only when no nominal time is mapped),
+#' nominal time (or similar elapsed time without nominal time),
 #' using `thresholds$outlier_nmad`. Concentrations are divided by the subject's
-#' reference dose (see `reference_dose()`) so that dose levels are comparable;
+#' reference dose (see `since_dose()`) so that dose levels are comparable;
 #' observations without one are then left out. Groups with fewer than
 #' `thresholds$outlier_min_n`
 #' observations are not assessed.
@@ -103,27 +114,31 @@ check_obs_predose <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_outliers <- function(data, thresholds) {
-  evid <- data$EVID
-  mdv <- data$MDV
   dv <- data$DV
-
-  obs <- which(is_obs(evid) & mdv == 0 & !is.na(dv) & dv > 0)
-  dose <- reference_dose(data)
+  obs <- which(is_quantifiable(data) & dv > 0)
+  since <- since_dose(data)
+  dose <- since$amount
   by_dose <- any(!is.na(dose[obs]))
   if (by_dose) {
     dv <- dv / dose
     obs <- obs[!is.na(dv[obs])]
   }
 
-  by_time <- "NTIME" %in% names(data)
-  since <- since_dose(data)
+  by_time <- any(is.finite(data[["NTIME"]][obs]))
   by_tad <- !by_time && any(!is.na(since$time[obs]))
   grp <- obs_group(data)
   if (by_time) {
+    obs <- obs[is.finite(data$NTIME[obs])]
     grp <- paste(grp, data$NTIME)
   } else {
-    elapsed <- if (by_tad) since$time else data$TIME
-    band <- ifelse(elapsed > 0, round(log2(elapsed)), -Inf)
+    elapsed <- if (by_tad) since$time else data[["TIME"]]
+    if (!any(is.finite(elapsed[obs]))) {
+      return(result_skip("No timed quantifiable observations."))
+    }
+    band <- rep(-Inf, nrow(data))
+    after <- which(is.finite(elapsed) & elapsed > 0)
+    band[after] <- round(log2(elapsed[after]))
+    obs <- obs[is.finite(data$TIME[obs])]
     grp <- paste(grp, if (by_tad) since$first, band)
   }
   groups <- split(obs, grp[obs])
@@ -144,10 +159,8 @@ check_obs_outliers <- function(data, thresholds) {
       "their nominal time point"
     } else if (by_tad) {
       "observations at a similar time after dose"
-    } else if ("TIME" %in% names(data)) {
-      "observations at a similar time"
     } else {
-      "the dataset"
+      "observations at a similar time"
     }
   )
   if (length(flagged) == 0) {
@@ -188,18 +201,22 @@ check_obs_blq_consistency <- function(data, thresholds) {
   is_blq <- is_positive_flag(data[[flag_col]])
   lloq_col <- role_col(data, "LLOQ")
   if (is.na(lloq_col)) {
-    return(result_pass(
+    return(result_skip(
       paste0(sum(is_blq), " BLQ record(s); no LLOQ variable to cross-check.")
     ))
   }
   dv <- data$DV
-  mdv <- data$MDV
-  lloq <- suppressWarnings(as.numeric(data[[lloq_col]]))
+  lloq <- to_number(data[[lloq_col]])
+  usable <- is_obs(data$EVID) & is.finite(dv) & is.finite(lloq) &
+    (is_blq | data$MDV %in% 0)
+  if (!any(usable)) {
+    return(result_skip("No observations with comparable DV and LLOQ values."))
+  }
 
   issue <- rep(NA_character_, nrow(data))
-  issue[which(is_blq & dv > lloq)] <- "marked BLQ but DV above LLOQ"
+  issue[usable & is_blq & dv > lloq] <- "marked BLQ but DV above LLOQ"
   issue[
-    which(!is_blq & mdv == 0 & dv < lloq)
+    usable & !is_blq & dv < lloq
   ] <- "DV below LLOQ but not marked BLQ"
   flagged <- which(!is.na(issue))
   if (length(flagged) == 0) {
@@ -234,27 +251,18 @@ check_obs_blq_middle <- function(data, thresholds) {
     return(result_skip("No BLQ or censoring flag mapped."))
   }
   time <- data$TIME
-  evid <- if ("EVID" %in% names(data)) {
-    data$EVID
-  } else {
-    rep(0, nrow(data))
-  }
   is_blq <- is_positive_flag(data[[flag_col]])
-  grp <- obs_group(data)
-
-  flagged <- integer(0)
-  for (idx in split(seq_len(nrow(data)), data$ID)) {
-    idx <- idx[order(time[idx])]
-    interval <- cumsum(evid[idx] %in% c(1, 4))
-    is_obs <- evid[idx] %in% 0
-    key <- paste(grp[idx], interval)[is_obs]
-    for (obs in split(idx[is_obs], key)) {
-      quant <- which(!is_blq[obs])
-      if (length(quant) < 2) next
-      inside <- seq_along(obs) > min(quant) & seq_along(obs) < max(quant)
-      flagged <- c(flagged, obs[inside & is_blq[obs]])
-    }
+  quantified <- is_quantifiable(data)
+  obs <- which(is_obs(data$EVID) & is.finite(time) & !is.na(data$ID))
+  if (!any(is_blq[obs])) {
+    return(result_pass("No BLQ observations to review."))
   }
+  key <- paste(since_dose(data)$interval, obs_group(data))
+  flagged <- unlist(lapply(split(obs, key[obs]), function(rows) {
+    measured <- time[rows[quantified[rows]]]
+    if (length(measured) < 2) return(integer())
+    rows[is_blq[rows] & time[rows] > min(measured) & time[rows] < max(measured)]
+  }), use.names = FALSE)
   if (length(flagged) == 0) {
     return(result_pass("No BLQ records surrounded by quantifiable records."))
   }
@@ -279,17 +287,12 @@ check_obs_blq_middle <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_obs_min_records <- function(data, thresholds) {
-  evid <- data$EVID
-  mdv <- data$MDV
-  dv <- data$DV
-  quant <- is_obs(evid) & mdv %in% 0 & !is.na(dv)
-  keys <- intersect(c("ID", "OCC"), names(data))
-
-  counts <- unique(data[, keys, drop = FALSE])
-  grp <- do.call(paste, c(data[, keys, drop = FALSE], sep = "_"))
-  n_quant <- tapply(quant, grp, sum)
-  counts$n_quantifiable <- as.integer(
-    n_quant[do.call(paste, c(counts[, keys, drop = FALSE], sep = "_"))]
+  quant <- is_quantifiable(data)
+  keys <- intersect(c("STUDYID", "ID", "OCC", "PERIOD"), names(data))
+  groups <- dplyr::group_by(data, dplyr::across(dplyr::all_of(keys)))
+  counts <- dplyr::group_keys(groups)
+  counts$n_quantifiable <- tabulate(
+    dplyr::group_indices(groups)[quant], nbins = nrow(counts)
   )
   n <- thresholds$min_quantifiable_n
   bad <- counts[counts$n_quantifiable < n, ]
@@ -332,13 +335,14 @@ register_observations_checks <- function() {
     min_vars = c("EVID", "MDV", "DV"),
     requires = "CORE-STRUCT-001",
     rule = paste0(
-      "Flags MDV = 0 with a missing DV, observation records with MDV = 1 ",
-      "that still carry a non-zero DV, and dose records (EVID 1 or 4) ",
-      "that carry a non-zero DV or MDV = 0."
+      "Checks MDV codes 0, 1, 100 and 101. Flags MDV 0 or 100 with ",
+      "missing DV or on events 1 to 4. Also flags non-zero DV on a dose ",
+      "or on an observation marked MDV 1."
     ),
     guidance = paste0(
-      "Set MDV = 1 wherever DV must be ignored, and remove DV from dose ",
-      "records. NONMEM requires MDV = 1 on dose records."
+      "Check whether the observation is meant to contribute. MDV 100 and ",
+      "101 are special versions of 0 and 1 that normally omit a record ",
+      "during estimation and covariance steps."
     )
   )
 
@@ -382,14 +386,14 @@ register_observations_checks <- function() {
     min_vars = c("ID", "TIME", "EVID", "MDV", "DV"),
     requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
-      "Flags a quantifiable observation taken at or before the subject's ",
-      "first dose whose concentration exceeds the predose cutoff (default ",
-      "5%) of that subject's highest post-dose concentration."
+      "Flags a quantifiable observation before the first dose exceeding ",
+      "the cutoff (default 5%) of the post-dose Cmax for that subject, ",
+      "analyte and clock sequence. At equal TIME, row order determines ",
+      "whether a sample precedes the dose."
     ),
     guidance = paste0(
       "Check for carryover from a previous period, a wrong sample time, ",
-      "or a sample swap. Bioequivalence guidance uses the same 5% of Cmax ",
-      "criterion."
+      "or a sample swap. Confirm the appropriate cutoff for the design."
     )
   )
 
@@ -399,14 +403,14 @@ register_observations_checks <- function() {
     title = "BLQ/CENS/LLOQ Internal Consistency",
     domain = "observations",
     severity = "Critical",
-    min_vars = c("DV", "MDV"),
+    min_vars = c("EVID", "DV", "MDV"),
     requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "The variable mapped to BLQ marks a record as below the limit of ",
       "quantification; it can be a BLQ flag or CENS, the censoring ",
-      "indicator used by likelihood-based BLQ methods such as M3. Flags ",
-      "marked records whose DV is above LLOQ, and unmarked observations ",
-      "with MDV = 0 whose DV is below LLOQ."
+      "indicator used by likelihood-based BLQ methods such as M3. Compares ",
+      "observations with finite DV and LLOQ only. Flags marked observations ",
+      "above LLOQ and unmarked observations with MDV = 0 below LLOQ."
     ),
     guidance = paste0(
       "Correct the BLQ flag, DV, or LLOQ so they agree with the ",
@@ -420,7 +424,7 @@ register_observations_checks <- function() {
     title = "BLQ in Middle of Profile",
     domain = "observations",
     severity = "Medium",
-    min_vars = c("ID", "TIME", "DV"),
+    min_vars = c("ID", "TIME", "EVID", "MDV", "DV"),
     requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Flags a BLQ observation that has a quantifiable observation both ",
@@ -444,8 +448,8 @@ register_observations_checks <- function() {
     min_vars = c("ID", "EVID", "MDV", "DV"),
     requires = "CORE-OBS-001",
     rule = paste0(
-      "Flags subjects, or subject-occasions when OCC exists, with fewer ",
-      "quantifiable observations (MDV = 0, non-missing DV) than the ",
+      "Within each study, flags subjects or OCC/PERIOD groups with fewer ",
+      "quantifiable observations (MDV = 0, finite DV, no BLQ flag) than the ",
       "minimum set in the thresholds. When more than one in ten has that ",
       "few (and at least three), the sampling is sparse by design and ",
       "nothing is flagged."
