@@ -1,9 +1,10 @@
 #' @noRd
 spec_rules <- function(v, lines, keys) {
-  proposals <- list()
-  issues <- list()
+  batch <- new.env(parent = emptyenv())
+  batch$proposals <- list()
+  batch$issues <- list()
   hold <- function(i, reason) {
-    issues[[length(issues) + 1L]] <<- review_lines(lines, i, reason)
+    batch$issues[[length(batch$issues) + 1L]] <- review_lines(lines, i, reason)
   }
   add <- function(i, kind, value = "", group = "") {
     rule <- normal_rule(list(
@@ -11,7 +12,7 @@ spec_rules <- function(v, lines, keys) {
       values = value, unit = "", where = "", group = group, tolerance = 0,
       line = i, quote = lines$text[i]
     ), lines, "Local spec")
-    proposals[[length(proposals) + 1L]] <<- rule
+    batch$proposals[[length(batch$proposals) + 1L]] <- rule
   }
   fields <- v$Variable
   duplicate <- vctrs::vec_duplicate_detect(toupper(fields))
@@ -71,13 +72,13 @@ spec_rules <- function(v, lines, keys) {
     }
   }
   list(
-    proposals = if (length(proposals)) {
-      do.call(rbind, proposals)
+    proposals = if (length(batch$proposals)) {
+      do.call(rbind, batch$proposals)
     } else {
       data.frame()
     },
-    review = if (length(issues)) {
-      do.call(rbind, issues)
+    review = if (length(batch$issues)) {
+      do.call(rbind, batch$issues)
     } else {
       review_lines(lines, integer(), character())
     }

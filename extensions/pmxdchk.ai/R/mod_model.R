@@ -2,25 +2,29 @@
 #' @noRd
 review_job <- function(session) {
   state <- shiny::reactiveVal(list(stage = "idle"))
-  generation <- 0L
+  job <- new.env(parent = emptyenv())
+  job$generation <- 0L
+  invalidate <- function() {
+    job$generation <- job$generation + 1L
+  }
   clear <- function() {
-    generation <<- generation + 1L
+    invalidate()
     state(list(stage = "idle"))
   }
-  session$onSessionEnded(function() generation <<- generation + 1L)
+  session$onSessionEnded(invalidate)
   run <- function(operation) {
     if (identical(shiny::isolate(state())$stage, "pending")) {
       return(invisible(NULL))
     }
     clear()
-    token <- generation
+    token <- job$generation
     state(list(stage = "pending"))
     finish <- function(value) {
-      if (generation == token) state(list(stage = "done", value = value))
+      if (job$generation == token) state(list(stage = "done", value = value))
       invisible(NULL)
     }
     fail <- function(err) {
-      if (generation == token) state(list(stage = "error"))
+      if (job$generation == token) state(list(stage = "error"))
       invisible(NULL)
     }
     tryCatch(
