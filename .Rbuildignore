@@ -3,6 +3,7 @@
 ^data-raw$
 dev_history.R
 ^dev$
+^extensions$
 $run_dev.*
 ^.here$
 ^docs$

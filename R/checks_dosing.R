@@ -1,7 +1,23 @@
+#' Steady-state constant input under PREDPP
+#'
+#' @param data A mapped NMPK dataset.
+#' @return One logical value per record.
+#' @noRd
+constant_input <- function(data) {
+  if (!all(c("SS", "AMT") %in% names(data))) {
+    return(rep(FALSE, nrow(data)))
+  }
+  rate <- data[["RATE"]] %||% 0
+  ii <- data[["II"]] %||% 0
+  addl <- data[["ADDL"]] %||% 0
+  is_dose(data$EVID) & data$SS %in% 1:3 & data$AMT %in% 0 &
+    (is.na(ii) | ii == 0) & (is.na(addl) | addl == 0) &
+    (is.na(rate) | rate == -1 | (is.finite(rate) & rate >= 0))
+}
+
 #' CORE-DOSE-001: Dose AMT validity
 #'
-#' Flags dose records (EVID 1 or 4) with missing, negative, or zero AMT, and
-#' observation records (EVID 0) with a non-zero AMT.
+#' A steady-state constant input can have zero AMT.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
@@ -11,7 +27,8 @@ check_dose_amt_validity <- function(data, thresholds) {
   evid <- data$EVID
   amt <- data$AMT
 
-  bad_dose <- is_dose(evid) & (is.na(amt) | amt <= 0)
+  bad_dose <- is_dose(evid) & (!is.finite(amt) | amt <= 0) &
+    !constant_input(data)
   bad_obs <- is_obs(evid) & !is.na(amt) & amt != 0
   flagged <- which(bad_dose | bad_obs)
 
@@ -83,6 +100,17 @@ check_dose_distribution <- function(data, thresholds) {
   )
 }
 
+#' Find subjects with one event type but not another in the same study
+#'
+#' @param data A mapped NMPK dataset.
+#' @param present,required Logical vectors selecting the events to compare.
+#' @return A tibble of unique subject keys.
+#' @noRd
+unmatched_subjects <- function(data, present, required) {
+  subjects <- tibble::as_tibble(subject_keys(data))
+  dplyr::setdiff(subjects[present, ], subjects[required, ])
+}
+
 #' CORE-DOSE-003: Subjects with observations but no dose
 #'
 #' @param data A mapped NMPK dataset.
@@ -91,17 +119,15 @@ check_dose_distribution <- function(data, thresholds) {
 #' @noRd
 check_dose_obs_no_dose <- function(data, thresholds) {
   evid <- data$EVID
-  obs_ids <- unique(data$ID[is_obs(evid)])
-  dose_ids <- unique(data$ID[is_dose(evid)])
-  bad <- setdiff(obs_ids, dose_ids)
+  bad <- unmatched_subjects(data, is_obs(evid), is_dose(evid))
 
-  if (length(bad) == 0) {
+  if (!nrow(bad)) {
     return(result_pass("All subjects with observations have dose records."))
   }
   result_flag(
-    message = paste0(length(bad), " subject(s) with observations but no dose."),
-    n_flagged = length(bad),
-    subject_list = tibble::tibble(ID = bad)
+    message = paste0(nrow(bad), " subject(s) with observations but no dose."),
+    n_flagged = nrow(bad),
+    subject_list = bad
   )
 }
 
@@ -112,22 +138,17 @@ check_dose_obs_no_dose <- function(data, thresholds) {
 #' @return A partial check result.
 #' @noRd
 check_dose_dose_no_obs <- function(data, thresholds) {
-  evid <- data$EVID
-  mdv <- data$MDV
-  dv <- data$DV
-  dose_ids <- unique(data$ID[is_dose(evid)])
-  qobs_ids <- unique(data$ID[is_obs(evid) & mdv %in% 0 & !is.na(dv)])
-  bad <- setdiff(dose_ids, qobs_ids)
+  bad <- unmatched_subjects(data, is_dose(data$EVID), is_quantifiable(data))
 
-  if (length(bad) == 0) {
+  if (!nrow(bad)) {
     return(result_pass("All dosed subjects have a quantifiable observation."))
   }
   result_flag(
     message = paste0(
-      length(bad), " subject(s) with dose but no quantifiable observation."
+      nrow(bad), " subject(s) with dose but no quantifiable observation."
     ),
-    n_flagged = length(bad),
-    subject_list = tibble::tibble(ID = bad)
+    n_flagged = nrow(bad),
+    subject_list = bad
   )
 }
 
@@ -225,8 +246,9 @@ check_dose_rate_dur <- function(data, thresholds) {
 
 #' CORE-DOSE-007: SS flag basic validity
 #'
-#' When SS is present, flags non-binary SS values, SS = 1 on non-dose records,
-#' and SS = 1 without a positive II (when II is available).
+#' Checks the steady-state event and interval. Whether the model supports
+#' superposition (SS = 2) or initialization from prior amounts (SS = 3)
+#' requires the control stream.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
@@ -236,20 +258,15 @@ check_dose_ss <- function(data, thresholds) {
   if (!"SS" %in% names(data)) {
     return(result_skip("No SS variable present."))
   }
-  evid <- data$EVID
   ss <- data$SS
-  has_ii <- "II" %in% names(data)
-  ii <- if (has_ii) {
-    data$II
-  } else {
-    rep(NA_real_, nrow(data))
-  }
-  is_dose <- is_dose(evid)
-
-  bad_val <- !is.na(ss) & !(ss %in% c(0, 1))
-  bad_nondose <- !is_dose & !is.na(ss) & ss == 1
-  bad_noii <- is_dose & !is.na(ss) & ss == 1 & has_ii & (is.na(ii) | ii <= 0)
-  flagged <- which(bad_val | bad_nondose | bad_noii)
+  ii <- data[["II"]] %||% 0
+  amt <- data[["AMT"]] %||% NA_real_
+  repeated <- is_dose(data$EVID) & is.finite(ii) & ii > 0 &
+    (is.na(amt) | amt > 0)
+  flagged <- which(
+    (!is.na(ss) & !ss %in% 0:3) |
+      (ss %in% 1:3 & !repeated & !constant_input(data))
+  )
 
   if (length(flagged) == 0) {
     return(result_pass("SS flag values are valid."))
@@ -279,11 +296,11 @@ register_dosing_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags dose records (EVID 1 or 4) with missing, zero, or negative ",
-      "AMT, and observation records (EVID 0) with a non-zero AMT."
+      "AMT, except for zero AMT on steady-state constant input. Flags ",
+      "observation records (EVID 0) with a non-zero AMT."
     ),
     guidance = paste0(
-      "Correct the dose amount or the event type. A dose record without a ",
-      "positive amount doses nothing."
+      "Verify the administered dose, event type and steady-state regimen."
     )
   )
 
@@ -320,7 +337,7 @@ register_dosing_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-STRUCT-003"),
     rule = paste0(
       "Flags subjects with at least one observation record (EVID 0) and ",
-      "no dose record (EVID 1 or 4)."
+      "no dose record (EVID 1 or 4) in the same study."
     ),
     guidance = paste0(
       "Check whether dosing records were lost in a merge or the subject ",
@@ -340,11 +357,11 @@ register_dosing_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-OBS-001"),
     rule = paste0(
       "Flags subjects with a dose record and no observation having MDV = ",
-      "0 and a non-missing DV."
+      "0 and a finite DV without a BLQ or censoring flag in the same study."
     ),
     guidance = paste0(
-      "These subjects do not inform the model. Confirm that all their ",
-      "samples are missing or BLQ and decide whether to keep them."
+      "Confirm missing or censored samples against the source. Censored ",
+      "observations can still contribute to a likelihood-based analysis."
     )
   )
 
@@ -397,12 +414,15 @@ register_dosing_checks <- function() {
     min_vars = "EVID",
     requires = "CORE-STRUCT-003",
     rule = paste0(
-      "Flags SS values other than 0 or 1, SS = 1 on a non-dose record, ",
-      "and SS = 1 with a missing or non-positive II."
+      "Flags SS outside 0, 1, 2, 3 and non-zero SS outside dose events. ",
+      "Repeated steady-state doses need positive II. Constant input ",
+      "uses zero AMT, II and ADDL with RATE zero, positive or -1. ",
+      "Unused II, ADDL and RATE default to zero."
     ),
     guidance = paste0(
-      "A steady-state dose needs SS = 1 together with a positive II on ",
-      "the dose record."
+      "Check SS and the dosing interval. Confirm model support for ",
+      "superposition (SS = 2) or prior amounts as initial estimates ",
+      "(SS = 3) in the control stream."
     )
   )
 

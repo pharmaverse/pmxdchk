@@ -15,17 +15,17 @@ check_time_nondecreasing <- function(data, thresholds) {
   } else {
     rep(FALSE, nrow(data))
   }
-  grp <- if ("OCC" %in% names(data)) {
-    paste(data$ID, data$OCC, sep = "_")
-  } else {
-    as.character(data$ID)
-  }
-
-  flagged <- unlist(lapply(split(seq_along(time), grp), function(idx) {
-    t <- time[idx]
-    idx[c(FALSE, diff(t) < 0) & !reset[idx]]
-  }), use.names = FALSE)
-  flagged <- sort(flagged)
+  keys <- intersect(c("ID", "OCC", "PERIOD", "DOSNO"), names(data))
+  grp <- dplyr::group_indices(dplyr::group_by(
+    data, dplyr::across(dplyr::all_of(keys))
+  ))
+  # Keep reset boundaries even when the reset itself has an invalid TIME.
+  ord <- order(grp)
+  segment <- cumsum(!duplicated(grp[ord]) | reset[ord])
+  usable <- is.finite(time[ord]) & !is.na(data$ID[ord])
+  rows <- ord[usable]
+  same <- diff(segment[usable]) == 0
+  flagged <- sort(rows[which(same & diff(time[rows]) < 0) + 1L])
 
   if (length(flagged) == 0) {
     return(result_pass("TIME is non-decreasing within each subject."))
@@ -42,25 +42,19 @@ check_time_nondecreasing <- function(data, thresholds) {
 #' CORE-TIME-002: Same-time event pattern review
 #'
 #' Flags multiple dose records (EVID 1 or 4) that share the same subject, TIME,
-#' compartment (when CMT is present), and occasion (when OCC is present), a
-#' pattern that usually warrants review.
+#' compartment and occasion when present.
 #'
 #' @param data A mapped NMPK dataset.
 #' @param thresholds A thresholds list (unused).
 #' @return A partial check result.
 #' @noRd
 check_time_same_time_events <- function(data, thresholds) {
-  time <- data$TIME
-  evid <- data$EVID
-  key <- paste(data$ID, time, sep = "_")
-  for (variable in intersect(c("CMT", "OCC"), names(data))) {
-    key <- paste(key, data[[variable]], sep = "_")
-  }
-  is_dose <- is_dose(evid) & !is.na(time)
-
-  doses_per_key <- tapply(is_dose, key, sum)
-  bad_keys <- names(doses_per_key)[doses_per_key > 1]
-  flagged <- which(key %in% bad_keys & is_dose)
+  doses <- which(is_dose(data$EVID) & is.finite(data$TIME) & !is.na(data$ID))
+  keys <- intersect(
+    c("ID", "TIME", "CMT", "OCC", "PERIOD", "DOSNO"), names(data)
+  )
+  key <- data[doses, keys, drop = FALSE]
+  flagged <- doses[duplicated(key) | duplicated(key, fromLast = TRUE)]
 
   if (length(flagged) == 0) {
     return(result_pass("No multiple dose records share a subject-time."))
@@ -154,17 +148,19 @@ check_time_actual_nominal <- function(data, thresholds) {
   } else {
     rep(TRUE, nrow(data))
   }
-  idx <- which(is_obs & !is.na(actual) & !is.na(nominal))
+  idx <- which(is_obs & is.finite(actual) & is.finite(nominal))
   if (length(idx) < 3) {
     return(result_skip("Too few records with both actual and nominal time."))
   }
 
   diff <- actual - nominal
   grp <- paste(obs_group(data), nominal)
-  flagged <- unlist(lapply(split(idx, grp[idx]), function(i) {
-    if (length(i) < 3) {
-      return(integer())
-    }
+  groups <- split(idx, grp[idx])
+  groups <- groups[lengths(groups) >= 3]
+  if (!length(groups)) {
+    return(result_skip("No group with three observations at a nominal time."))
+  }
+  flagged <- unlist(lapply(groups, function(i) {
     i[robust_outliers(diff[i], thresholds$outlier_nmad)]
   }), use.names = FALSE)
   flagged <- sort(flagged)
@@ -202,9 +198,8 @@ register_time_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Reads records in dataset row order, without sorting, within each ",
-      "subject (and OCC when present). Flags a record whose TIME is lower ",
-      "than the previous record, unless it is a reset record (EVID 3 or ",
-      "4)."
+      "subject and available OCC, PERIOD or DOSNO. Flags TIME below the ",
+      "previous usable time, allowing resets (EVID 3 or 4)."
     ),
     guidance = paste0(
       "Sort the dataset by ID and TIME. NONMEM stops when time decreases ",
@@ -222,7 +217,7 @@ register_time_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Flags two or more dose records (EVID 1 or 4) with the same ID, ",
-      "TIME, and, when present, CMT and OCC."
+      "TIME, and, when present, CMT, OCC, PERIOD and DOSNO."
     ),
     guidance = paste0(
       "Check for duplicated dosing or a merge error. Split doses into ",

@@ -23,6 +23,7 @@ for (f in list.files("R", full.names = TRUE)) {
   writeLines(code, file.path(app, "src", basename(f)))
 }
 file.copy(list.files("data", "\\.rda$", full.names = TRUE), app)
+file.copy("dev/assistant_preview.R", file.path(app, "src"))
 
 writeLines(c(
   "library(shiny)",
@@ -44,6 +45,7 @@ writeLines(c(
   "for (f in list.files('src', full.names = TRUE)) source(f, local = TRUE)",
   "for (f in list.files('.', '\\\\.rda$')) load(f, envir = environment())",
   "register_builtin_checks()",
+  "preview <- example_assistant()",
   "golem_add_external_resources <- function() NULL",
   "raise_upload_limit()",
   "ui <- function(request) {",
@@ -53,10 +55,12 @@ writeLines(c(
   "      'Browser demo: the app runs entirely in your browser. Data you load ',",
   "      'are not uploaded to any server.'",
   "    ),",
-  "    app_ui(request)",
+  "    app_ui(request, preview)",
   "  )",
   "}",
-  "shinyApp(ui, app_server)"
+  "shinyApp(ui, function(input, output, session) {",
+  "  app_server(input, output, session, preview)",
+  "})"
 ), file.path(app, "app.R"))
 
 shinylive::export(app, out)

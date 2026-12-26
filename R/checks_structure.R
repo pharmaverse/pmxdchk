@@ -39,7 +39,7 @@ check_struct_core_variables <- function(data, thresholds, dataset = NULL) {
 #' CORE-STRUCT-005: Duplicate records
 #'
 #' Flags records that duplicate a common key (`ID`, `TIME`, `EVID`, plus
-#' `CMT`/`DVID`/`OCC`/`DOSNO` when present), labelling each as an exact
+#' `CMT`/`DVID`/`OCC`/`PERIOD`/`DOSNO` when present), labelling each as an exact
 #' duplicate row or as the same key with different values.
 #'
 #' @param data A mapped NMPK dataset.
@@ -48,10 +48,12 @@ check_struct_core_variables <- function(data, thresholds, dataset = NULL) {
 #' @noRd
 check_struct_duplicate_records <- function(data, thresholds) {
   keys <- intersect(
-    c("ID", "TIME", "EVID", "CMT", "DVID", "OCC", "DOSNO"), names(data)
+    c("ID", "TIME", "EVID", "CMT", "DVID", "OCC", "PERIOD", "DOSNO"),
+    names(data)
   )
   key_tbl <- data[, keys, drop = FALSE]
-  dup <- duplicated(key_tbl) | duplicated(key_tbl, fromLast = TRUE)
+  dup <- is.finite(data$TIME) &
+    (duplicated(key_tbl) | duplicated(key_tbl, fromLast = TRUE))
   n <- sum(dup)
   if (n == 0) {
     return(result_pass("No duplicate keys detected."))
@@ -145,7 +147,7 @@ check_struct_record_counts <- function(data, thresholds) {
   summary <- tibble::tibble(
     metric = c("subjects", "records", "observations", "doses"),
     value = c(
-      dplyr::n_distinct(data$ID),
+      dplyr::n_distinct(data$ID, na.rm = TRUE),
       nrow(data),
       sum(is_obs(evid), na.rm = TRUE),
       sum(is_dose(evid), na.rm = TRUE)
@@ -392,7 +394,7 @@ register_structure_checks <- function() {
     requires = "CORE-STRUCT-001",
     rule = paste0(
       "Flags records sharing the same ID, TIME, EVID and, when present, ",
-      "CMT, DVID, OCC, DOSNO. Each is labelled as an exact duplicate row ",
+      "CMT, DVID, OCC, PERIOD, DOSNO. Each is labelled as an exact row ",
       "or as the same key with different values (for example a different ",
       "DV or AMT)."
     ),

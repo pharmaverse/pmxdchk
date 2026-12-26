@@ -69,7 +69,8 @@ infer_study_type <- function(data) {
   } else {
     character()
   }
-  integ_signals <- if (has("STUDYID") && dplyr::n_distinct(data$STUDYID) > 1) {
+  studies <- known_ids(data[["STUDYID"]])
+  integ_signals <- if (dplyr::n_distinct(studies, na.rm = TRUE) > 1) {
     "multiple STUDYID values"
   } else {
     character()

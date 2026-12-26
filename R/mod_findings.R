@@ -61,13 +61,14 @@ unchanged_findings <- function(old, new) {
   if (is.null(old)) {
     return(character())
   }
-  key <- function(df, ids) {
-    i <- match(ids, df$check_id)
-    paste(df$status[i], df$n_flagged[i], df$message[i], sep = "\r")
-  }
   review <- new$check_id[new$status %in% c("flag", "error")]
-  ids <- intersect(review, old$check_id)
-  ids[key(old, ids) == key(new, ids)]
+  previous <- attr(old, "results")
+  current <- attr(new, "results")
+  ids <- intersect(review, intersect(names(previous), names(current)))
+  # Equal counts and messages can hide different rows or study comparisons.
+  ids[vapply(ids, function(id) {
+    identical(previous[[id]], current[[id]])
+  }, logical(1))]
 }
 
 #' Flagged records of every check, as rows of the uploaded dataset
@@ -94,8 +95,13 @@ export_flagged_records <- function(findings) {
     out[] <- lapply(out, as.character)
     out
   })
+  out <- dplyr::bind_rows(rows)
+  if (!nrow(out)) {
+    empty <- tibble::tibble(check_id = character(), dataset_row = character())
+    return(dplyr::bind_cols(empty, lapply(raw[0, ], as.character)))
+  }
   dplyr::relocate(
-    dplyr::bind_rows(rows), dplyr::any_of(details),
+    out, dplyr::any_of(details),
     .after = dplyr::any_of("dataset_row")
   )
 }
@@ -110,7 +116,7 @@ export_finding_tables <- function(findings) {
   review <- Filter(
     function(r) r$status %in% c("flag", "error"), attr(findings, "results")
   )
-  dplyr::bind_rows(lapply(review, function(r) {
+  rows <- lapply(review, function(r) {
     tables <- list(subjects = r$subject_list, summary = r$summary_table)
     tables <- Filter(function(t) !is.null(t) && nrow(t) > 0, tables)
     dplyr::bind_rows(lapply(names(tables), function(name) {
@@ -118,7 +124,9 @@ export_finding_tables <- function(findings) {
       out[] <- lapply(out, as.character)
       dplyr::bind_cols(check_id = r$check_id, table = name, out)
     }))
-  }))
+  })
+  empty <- tibble::tibble(check_id = character(), table = character())
+  dplyr::bind_rows(c(list(empty), unname(rows)))
 }
 
 #' No decisions by subject
@@ -171,13 +179,20 @@ export_subject_decisions <- function(findings, triage = NULL,
                                      subject_triage = NULL) {
   results <- attr(findings, "results")
   review <- findings[findings$status %in% c("flag", "error"), ]
+  if (!nrow(review)) {
+    return(tibble::tibble(
+      check_id = character(), title = character(), severity = character(),
+      ID = character(), triage_state = character(), decided_for = character(),
+      triage_comment = character()
+    ))
+  }
   out <- dplyr::bind_rows(lapply(seq_len(nrow(review)), function(i) {
     ids <- results[[review$check_id[i]]]$subjects
     tibble::tibble(
       check_id = rep(review$check_id[i], length(ids)),
       title = rep(review$title[i], length(ids)),
       severity = rep(review$severity[i], length(ids)),
-      ID = ids
+      ID = as.character(ids)
     )
   }))
   on_finding <- match(out$check_id, triage$check_id)
@@ -195,6 +210,24 @@ export_subject_decisions <- function(findings, triage = NULL,
   out
 }
 
+#' Count completed checks separately from unavailable or failed checks
+#'
+#' @param findings The findings of [run_nmpk_checks()].
+#' @return Counts for the app, report and run information.
+#' @noRd
+check_counts <- function(findings) {
+  status <- findings$status[findings$kind == "check"]
+  list(
+    completed = sum(status %in% c("pass", "flag")),
+    flagged = sum(status == "flag"),
+    skipped = sum(status == "skip"),
+    failed = sum(status == "error"),
+    summary_errors = sum(
+      findings$kind == "summary" & findings$status == "error"
+    )
+  )
+}
+
 #' How a set of findings was produced
 #'
 #' @param findings The findings of [run_nmpk_checks()].
@@ -205,6 +238,7 @@ export_subject_decisions <- function(findings, triage = NULL,
 #' @noRd
 export_run_info <- function(findings) {
   dataset <- attr(findings, "dataset")
+  counts <- check_counts(findings)
   study_type <- attr(findings, "study_type")
   version <- tryCatch(
     as.character(getNamespaceVersion("pmxdchk")),
@@ -222,8 +256,15 @@ export_run_info <- function(findings) {
     "study type" = if (!is.null(study_type)) {
       paste(study_type, collapse = ", ")
     },
-    "checks run" = sum(findings$kind == "check"),
+    "checks run" = counts$completed,
+    "checks flagged" = counts$flagged,
+    "checks skipped" = counts$skipped,
+    "checks failed" = counts$failed,
+    "summaries failed" = counts$summary_errors,
     "checks to review" = sum(findings$status %in% c("flag", "error")),
+    if ("MDV" %in% dataset$derived) {
+      c("derived: MDV" = "From EVID: 0 for observations, 1 otherwise")
+    },
     prefixed(attr(findings, "thresholds"), "threshold:"),
     prefixed(dataset$mapping, "mapping:"),
     prefixed(
@@ -270,9 +311,10 @@ findings_list <- function(df, states) {
 #' each affected subject, and the affected records.
 #'
 #' @param id Module id.
+#' @param assistant Optional review provider.
 #' @return A UI definition.
 #' @noRd
-mod_findings_ui <- function(id) {
+mod_findings_ui <- function(id, assistant = NULL) {
   ns <- NS(id)
   tagList(
     # Scrolls the list of findings, not the page, to the row asked for.
@@ -297,9 +339,12 @@ mod_findings_ui <- function(id) {
           uiOutput(ns("progress")),
           radioButtons(
             ns("show"), NULL,
-            choices = c("To review" = "review", "All" = "all"), inline = TRUE
+            choices = c(
+              "Findings" = "review", "Skipped" = "skipped", "All" = "all"
+            ),
+            inline = TRUE
           ),
-          DT::DTOutput(ns("table"), fill = FALSE),
+          div(class = "findings-list", DT::DTOutput(ns("table"), fill = FALSE)),
           bslib::card_footer(
             class = "d-flex flex-wrap gap-2",
             downloadButton(
@@ -333,7 +378,10 @@ mod_findings_ui <- function(id) {
             div(
               class = "decision",
               div(
-                class = "d-flex justify-content-between align-items-start",
+                class = paste(
+                  "d-flex flex-wrap justify-content-between",
+                  "align-items-start gap-1"
+                ),
                 radioButtons(
                   ns("state"), "Your decision",
                   choices = c(
@@ -342,9 +390,12 @@ mod_findings_ui <- function(id) {
                   ),
                   inline = TRUE
                 ),
-                actionButton(
-                  ns("next_finding"), "Next finding",
-                  class = "btn-primary btn-sm", icon = icon("arrow-down")
+                conditionalPanel(
+                  "output.has_next", ns = ns,
+                  actionButton(
+                    ns("next_finding"), "Next unreviewed",
+                    class = "btn-primary btn-sm", icon = icon("arrow-down")
+                  )
                 )
               ),
               textInput(
@@ -353,6 +404,11 @@ mod_findings_ui <- function(id) {
               )
             )
           ),
+          if (identical(assistant$mode, "model")) {
+            assistant$finding_ui(ns("assistant"), assistant)
+          } else if (!is.null(assistant)) {
+            mod_assistant_ui(ns("assistant"), assistant)
+          },
           uiOutput(ns("detail_body"))
         )
       )
@@ -365,6 +421,8 @@ mod_findings_ui <- function(id) {
 #' @param id Module id.
 #' @param results_r A reactive returning the findings of [run_nmpk_checks()],
 #'   or `NULL` when no dataset has been checked.
+#' @param assistant Optional review provider.
+#' @param enabled Reactive permission for the current dataset and run.
 #' @return A list of three reactives: `to_profiles` changes to
 #'   `list(check_id, subject, time)` each time the user asks to open the profile
 #'   browser from a finding; `triage` returns the decisions on the findings as
@@ -372,7 +430,8 @@ mod_findings_ui <- function(id) {
 #'   `subject_triage` returns the decisions made for single subjects, with
 #'   `check_id`, `ID`, and `triage_state`.
 #' @noRd
-mod_findings_server <- function(id, results_r) {
+mod_findings_server <- function(id, results_r, assistant = NULL,
+                                enabled = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     states <- reactiveVal(character())
@@ -419,6 +478,9 @@ mod_findings_server <- function(id, results_r) {
 
     listed <- reactive({
       df <- findings()
+      if (identical(input$show, "skipped")) {
+        return(df[df$status == "skip" & df$kind == "check", ])
+      }
       if (identical(input$show, "all")) {
         return(df)
       }
@@ -431,15 +493,11 @@ mod_findings_server <- function(id, results_r) {
       updateRadioButtons(
         session, "show",
         choiceNames = c(
-          sprintf("To review (%d)", n_review),
-          sprintf(
-            "All (%d): %d passed, %d skipped, %d summaries",
-            nrow(df), sum(df$status == "pass"),
-            sum(df$status == "skip" & df$kind == "check"),
-            sum(df$kind == "summary")
-          )
+          sprintf("Findings (%d)", n_review),
+          sprintf("Skipped (%d)", check_counts(df)$skipped),
+          sprintf("All (%d)", nrow(df))
         ),
-        choiceValues = c("review", "all"),
+        choiceValues = c("review", "skipped", "all"),
         selected = "review", inline = TRUE
       )
     })
@@ -448,7 +506,13 @@ mod_findings_server <- function(id, results_r) {
       df <- findings()
       review <- df[df$status %in% c("flag", "error"), ]
       if (nrow(review) == 0) {
-        return(ui_notice("No check flagged this dataset.", "success"))
+        counts <- check_counts(df)
+        return(ui_notice(
+          sprintf(
+            "%d checks passed, %d skipped.", counts$completed, counts$skipped
+          ),
+          if (counts$completed > 0) "success" else "warning"
+        ))
       }
       done <- sum(states()[review$check_id] %in% c("accept", "reject"))
       n_sev <- function(s) sum(review$severity == s)
@@ -465,7 +529,9 @@ mod_findings_server <- function(id, results_r) {
           )
         ),
         div(
-          class = "progress", style = "height: 6px;",
+          class = "progress", style = "height: 6px;", role = "progressbar",
+          `aria-label` = "Findings triaged", `aria-valuenow` = done,
+          `aria-valuemin` = 0, `aria-valuemax` = nrow(review),
           div(
             class = "progress-bar bg-success",
             style = sprintf("width: %.0f%%;", 100 * done / nrow(review))
@@ -482,7 +548,7 @@ mod_findings_server <- function(id, results_r) {
         escape = -1,
         selection = list(
           mode = "single",
-          selected = match(isolate(selected()), df$check_id)
+          selected = which(df$check_id %in% isolate(selected()))
         ),
         class = "compact hover",
         options = list(
@@ -521,27 +587,46 @@ mod_findings_server <- function(id, results_r) {
       )
     }, ignoreInit = TRUE)
 
-    # A finding that is no longer listed is not shown either: the first one
-    # to review takes its place.
+    # Open the first available row when changing to a disjoint view.
     observeEvent(listed(), {
-      if (!is.null(selected()) && !selected() %in% listed()$check_id) {
-        review <- listed()$check_id[listed()$status %in% c("flag", "error")]
-        selected(if (length(review) > 0) review[1])
+      ids <- listed()$check_id
+      if (!length(intersect(selected(), ids))) {
+        selected(if (length(ids)) ids[1])
       }
-    })
+    }, priority = 5)
 
     observeEvent(input$table_rows_selected, {
-      selected(listed()$check_id[input$table_rows_selected])
+      i <- input$table_rows_selected
+      req(length(i) == 1, i %in% seq_len(nrow(listed())))
+      selected(listed()$check_id[i])
     })
 
-    observeEvent(input$next_finding, {
-      i <- match(selected(), listed()$check_id)
-      if (!is.na(i) && i < nrow(listed())) {
-        DT::selectRows(proxy, i + 1)
-        session$sendCustomMessage(
-          "pmxdchk-show-row", list(id = session$ns("table"), row = i)
-        )
+    next_unreviewed <- reactive({
+      if (is.null(results_r()) || is.null(selected())) {
+        return(NULL)
       }
+      df <- listed()
+      current <- match(selected(), df$check_id)
+      pending <- which(
+        df$status %in% c("flag", "error") & df$check_id != selected() &
+          !states()[df$check_id] %in% c("accept", "reject")
+      )
+      if (!length(pending) || is.na(current)) {
+        return(NULL)
+      }
+      later <- pending[pending > current]
+      if (length(later)) later[1] else pending[1]
+    })
+    output$has_next <- function(...) !is.null(next_unreviewed())
+    outputOptions(output, "has_next", suspendWhenHidden = FALSE)
+
+    observeEvent(input$next_finding, {
+      i <- req(next_unreviewed())
+      selected(listed()$check_id[i])
+      DT::selectRows(proxy, i)
+      session$sendCustomMessage(
+        "pmxdchk-show-row", list(id = ns("table"), row = i - 1)
+      )
     })
 
     selected_result <- reactive({
@@ -549,10 +634,10 @@ mod_findings_server <- function(id, results_r) {
       attr(results_r(), "results")[[selected()]]
     })
 
-    output$needs_triage <- reactive({
+    output$needs_triage <- function(...) {
       !is.null(results_r()) && !is.null(selected()) &&
         selected_result()$status %in% c("flag", "error")
-    })
+    }
     outputOptions(output, "needs_triage", suspendWhenHidden = FALSE)
 
     # Also after a re-run, which can drop the decision on the finding shown.
@@ -565,17 +650,38 @@ mod_findings_server <- function(id, results_r) {
     })
 
     observeEvent(input$state, {
-      req(selected())
+      req(selected(), selected_result()$status %in% c("flag", "error"))
       s <- states()
       s[[selected()]] <- input$state
       states(s)
     }, ignoreInit = TRUE)
     observeEvent(input$comment, {
-      req(selected())
+      req(selected(), selected_result()$status %in% c("flag", "error"))
       cm <- comments()
       cm[[selected()]] <- input$comment
       comments(cm)
     }, ignoreInit = TRUE)
+
+    if (!is.null(assistant)) {
+      append_query <- function(id, query) {
+        req(identical(id, selected()), selected_result()$status == "flag")
+        cm <- comments()
+        old <- if (id %in% names(cm)) cm[[id]] else ""
+        if (!grepl(query, old, fixed = TRUE)) {
+          cm[[id]] <- paste(c(if (nzchar(old)) old, query), collapse = " ")
+          comments(cm)
+          updateTextInput(session, "comment", value = cm[[id]])
+        }
+      }
+      review_server <- if (identical(assistant$mode, "model")) {
+        assistant$finding_server
+      } else {
+        mod_assistant_server
+      }
+      review_server(
+        "assistant", assistant, results_r, selected, enabled, append_query
+      )
+    }
 
     output$detail_head <- renderUI({
       if (is.null(results_r()) || is.null(selected())) {
@@ -614,6 +720,8 @@ mod_findings_server <- function(id, results_r) {
     output$detail_body <- renderUI({
       req(results_r(), selected())
       r <- selected_result()
+      own <- length(affected()) == 1 &&
+        selected() %in% subject_states()$check_id
       tables <- list(
         records = list("Affected records", r$flagged_records),
         summary = list("Summary", r$summary_table),
@@ -623,11 +731,15 @@ mod_findings_server <- function(id, results_r) {
       tagList(
         div(class = "detail-label", "What is checked"),
         tags$p(r$rule),
-        div(class = "detail-label", "What to do"),
-        tags$p(r$guidance),
+        if (r$status == "flag") {
+          tagList(
+            div(class = "detail-label", "What to do"),
+            tags$p(r$guidance)
+          )
+        },
         # A subject is chosen to see its profile or to decide on it: with one
         # subject and no profile there is nothing to choose.
-        if (finding_has_profile(r) || length(affected()) > 1) {
+        if (finding_has_profile(r) || length(affected()) > 1 || own) {
           tagList(
             div(
               class = "toolbar mt-3 mb-2",
@@ -658,8 +770,8 @@ mod_findings_server <- function(id, results_r) {
                 )
               }
             ),
-            # With one subject, the decision on the finding is the decision.
-            if (length(affected()) > 1) {
+            # A re-run may have reduced a group with overrides to one subject.
+            if (length(affected()) > 1 || own) {
               div(
                 class = "d-flex flex-wrap align-items-center gap-2 mb-2",
                 uiOutput(ns("subject_decision"), inline = TRUE),
@@ -753,7 +865,7 @@ mod_findings_server <- function(id, results_r) {
       r <- selected_result()
       req(input$subject %in% affected())
       d <- add_review_columns(attr(results_r(), "dataset")$data)
-      sub <- d[as.character(d$ID) == input$subject, , drop = FALSE]
+      sub <- d[as.character(d$ID) %in% input$subject, , drop = FALSE]
       sub$flagged <- sub$.rowid %in% r$flagged_records[[".rowid"]]
       p <- plot_subject_profile(sub, input$subject)
       validate(need(!is.null(p), "This subject has no observations to plot."))
@@ -770,7 +882,7 @@ mod_findings_server <- function(id, results_r) {
         order_record_columns(r)
       }
       req("ID" %in% names(rows))
-      rows <- rows[as.character(rows$ID) == input$subject, , drop = FALSE]
+      rows <- rows[as.character(rows$ID) %in% input$subject, , drop = FALSE]
       req(nrow(rows) > 0)
       rows[] <- lapply(signif_doubles(rows), as.character)
       rows

@@ -140,6 +140,14 @@ test_that("results carry the rule and guidance from the registry", {
   expect_true(nzchar(res$guidance))
 })
 
+test_that("a header-only dataset skips checks instead of passing them", {
+  findings <- run_nmpk_checks(make_clean_nmpk()[0, ])
+  expect_equal(nrow(findings), nrow(check_catalogue()))
+  expect_true(all(findings$status == "skip"))
+  expect_true(all(grepl("no data rows", findings$message)))
+  expect_identical(attr(findings, "study_type"), character())
+})
+
 test_that("no check errors on degenerate datasets", {
   st <- c(
     "All", "Single Dose", "Multiple Dose", "IV", "Multi-analyte", "Integrated"

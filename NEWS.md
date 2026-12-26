@@ -2,6 +2,30 @@
 
 ## Checks
 
+* CORE-DOSE-003, CORE-DOSE-004 and CORE-OBS-006 keep subject IDs
+  separate by study. A dose or sample in one study no longer covers a
+  missing record in a different study with the same ID. Blank study
+  labels can follow the sole known study of an ID in coverage and timing
+  checks without altering the supplied records.
+* CORE-OBS-002 skips when no observed DV can be compared with a finite
+  LLOQ. Factor limits are read as their labels, not their storage codes.
+* The app rejects header-only files. For a dataset with zero rows,
+  `run_nmpk_checks()` returns skips and the report states that no checks
+  were completed.
+* CORE-DOSE-007 recognizes SS 2 and 3 and checks the dose event and
+  interdose interval. Steady-state constant input is distinguished from
+  an inadvertent zero dose. Model compatibility still needs review.
+* CORE-OBS-001 checks MDV codes including 100 and 101. A BLQ or censored
+  placeholder is no longer counted as a quantified sample. A missing
+  sample cannot bracket a mid-profile BLQ. CORE-CMP-003 no longer depends
+  on an analyte label or a completed concentration outlier check.
+* Checks and profiles share the dosing timeline, including resets, tied
+  events in input order and ADDL/II schedules with intervening doses.
+  Duplicate, timing and minimum sample checks recognize PERIOD. A check
+  requiring TIME skips when no usable times are available.
+* CORE-INT-003 compares positive dose-normalized concentrations at shared
+  sampling times, with one vote per subject and a minimum group size.
+  Blank study identifiers no longer create an extra study.
 * Every check now carries a plain-language rule and guidance on what to do when
   it flags; `check_catalogue()` lists them and the app shows them next to each
   finding.
@@ -125,6 +149,24 @@
 
 ## App
 
+* Optional AI Review and Enhanced QC. `run_app()` remains rule-only by
+  default. An explicit `assistant` can consume the `review_evidence()`
+  aggregate summary. The separate pmxdchk.ai package provides an offline
+  mock, optional model providers and human-approved study rules. The model
+  workflow starts off and requires confirmation per request. The browser
+  demo keeps its fixed examples, never calls a model and never loads the
+  extension. No assistant changes core rule statuses or reviewer decisions.
+
+* Completed, skipped and failed checks are counted separately. The app
+  accepts a missing source MDV, explains the derivation from EVID and
+  records it in the run information. The reference example is labelled
+  as such because it can still prompt review.
+* The Skipped view gives the reason for each skipped check. Next unreviewed
+  skips decided findings and wraps to the first outstanding finding.
+  On narrow screens, decisions appear below the check title.
+* Re-runs invalidate a finding decision when the affected records, subjects
+  or summary tables change. A retained subject override stays visible even
+  when one subject remains. Empty review exports now include CSV headers.
 * Built-in example datasets can be loaded from the Data tab.
 * Uploads accept comma-, semicolon-, tab-, and space-delimited text and read
   `.`, the NONMEM null value, as missing.
@@ -180,14 +222,15 @@
   study type, thresholds, and variable mapping).
 * Findings show what was counted ("3 subjects", "2 variables") in place of
   "flagged".
-* The filter of the data preview searches the whole dataset, not only its
-  first 500 rows.
+* The data preview searches the selected column or all columns across
+  the whole dataset, not only its first 500 rows. A new dataset clears
+  the preview filter.
 * Findings is the main workspace: it lists the checks to review with triage
   progress, and for the selected check shows the rule, guidance, the profile of
   each affected subject, all result tables, and the triage decision, which is
   saved as it is entered.
 * Overview describes the dataset before any check runs: all concentration-time
-  profiles (by time since first dose or after the last dose), dose levels, and
+  profiles (by dataset time or time after the last dose), dose levels, and
   missing values by event type.
 * The sidebar is replaced by a status line with the dataset, the state of the
   last run, and a run button; thresholds moved to the Data tab.
@@ -198,9 +241,9 @@
   data preview; the status line stays visible while scrolling; the Findings tab
   shows the number of checks to review; severity, result, and triage state are
   shown as badges; plots use a colour-blind safe palette.
-* "Next finding" keeps the finding it opens in view in the list; a tab opens at
+* "Next unreviewed" keeps the finding it opens in view; a tab opens at
   its top, also after "Run checks" at the bottom of the Data tab; going back
-  from "All" to "To review" opens the first finding instead of an empty pane.
+  from "All" to "Findings" opens the first finding instead of an empty pane.
 * A threshold below its minimum, such as an outlier cutoff of 0, is refused by
   the app and by `run_nmpk_checks()` and named in the message. It was accepted
   and flagged nearly every observation.
@@ -230,8 +273,20 @@
   not), with the result of the current package, a profile, the records, and a
   review form. A review is published as a GitHub discussion, and a case
   passes when two reviewers approve it and nobody disagrees. Every check of
-  the checklist has at least one case that it must flag: 78 cases in all,
-  two of them known gaps that state a result the package does not give yet.
+  the checklist now has a case that it must flag and a case that it must
+  pass. The suite includes 97 constructed cases and two real datasets.
+  New cases distinguish incomplete clocks, tied doses, scheduled repeats,
+  study and period boundaries, and repeated assays at the sample-size cutoff.
+* Review drafts are now versioned. Opening a GitHub draft no longer marks
+  a case as reviewed. The queue prioritizes reworked cases for returning
+  reviewers and cases that need a second opinion.
+  The website and tests share a scorer that distinguishes flags, passes,
+  expected skips and execution errors. For each expected flag in a constructed
+  case, it also verifies the affected rows, subject IDs or summary targets.
+  Case pages count distinct IDs, which may differ from the subject count
+  in pooled studies. Wide benchmark tables scroll within their sections.
+  The SS superposition and cross-study concentration cases now match
+  expectations.
   A case page lists its published reviews. A case that is reworked gets a new
   version: its earlier reviews no longer count, and the review queue offers
   it to its earlier reviewers first.

@@ -182,6 +182,7 @@ mod_profile_server <- function(id, data_r, results_r,
 
     subjects <- reactive({
       ids <- unique(as.character(data_id()$ID))
+      ids <- ids[!is.na(ids)]
       show <- input$show %||% "all"
       if (show == "all") {
         return(ids)
@@ -227,7 +228,7 @@ mod_profile_server <- function(id, data_r, results_r,
     current <- reactive({
       req(input$subject)
       d <- data_id()
-      sub <- d[as.character(d$ID) == input$subject, , drop = FALSE]
+      sub <- d[as.character(d$ID) %in% input$subject, , drop = FALSE]
       hits <- row_hits()
       hits <- hits[hits$.rowid %in% sub$.rowid, ]
       by_row <- tapply(hits$check_id, hits$.rowid, paste, collapse = ", ")

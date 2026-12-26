@@ -1,0 +1,11 @@
+"panel","model","prompt","expected","target_cases","review_cases","windows","durations","parameters","line_match","supported","complete","proposed","overreach","explicit_hold","rejected_holds","replay","replay_overreach","median_seconds"
+"timing","14B","facts",15,9,15,4,3,7,7,7,5,22,2,9,4,7,6,0.865
+"timing","4B","facts",15,9,15,8,3,11,11,11,7,21,2,7,6,11,8,0.335
+"timing","14B","focused",15,9,15,0,0,0,0,0,0,5,1,5,9,0,2,3.17
+"timing","4B","focused",15,9,15,0,0,0,0,0,0,3,0,2,13,0,0,1.14
+"timing","14B","stock",15,9,15,0,0,0,0,0,0,6,1,0,14,0,6,4.81
+"timing","4B","stock",15,9,15,0,0,0,0,0,0,10,0,0,15,0,3,2.82
+"timing","14B","timing",15,9,15,0,3,3,3,3,3,5,1,6,8,3,1,2.435
+"timing","4B","timing",15,9,15,0,0,0,0,0,0,0,0,2,13,0,0,1.145
+"transfer","14B","facts",15,8,15,12,3,15,15,15,8,24,5,5,5,15,9,0.87
+"transfer","4B","facts",15,8,15,12,3,15,15,15,8,19,3,6,6,15,7,0.33

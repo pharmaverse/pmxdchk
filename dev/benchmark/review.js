@@ -3,7 +3,7 @@
 // The review form of a case. Drafts stay in this browser. Submitting opens
 // GitHub's new-discussion composer with the answers filled in: the page holds
 // no credentials, so the reviewer still selects "Start discussion" there.
-// Submitting or skipping then moves on through the review queue.
+// A composer is not a published review. Keep the draft available here.
 (() => {
   const form = document.querySelector(".review-form");
   if (!form) return;
@@ -14,7 +14,8 @@
   const LINK_LIMIT = 8000;
   const name = form.dataset.benchmark;
   const version = form.dataset.version;
-  const draftKey = "pmxdchk-benchmark-review:" + name;
+  const legacyKey = "pmxdchk-benchmark-review:" + name;
+  const draftKey = legacyKey + "@" + version;
   // What was reviewed is kept by version: a reworked case is offered again.
   const doneKey = "pmxdchk-benchmark-reviewed:" + name + "@" + version;
   const questions = Array.from(form.querySelectorAll(".review-question"));
@@ -29,7 +30,8 @@
   const approved = () => questions.every((q) => answer(q) === "Agree");
 
   try {
-    const saved = JSON.parse(window.localStorage.getItem(draftKey) || "{}");
+    const saved = JSON.parse(window.localStorage.getItem(draftKey) ||
+      (version === "1" && window.localStorage.getItem(legacyKey)) || "{}");
     questions.forEach((q) => q.querySelectorAll("input").forEach((input) => {
       input.checked = saved[input.name] === input.value;
     }));
@@ -51,12 +53,6 @@
     feedback.textContent = message;
     feedback.classList.toggle("is-error", Boolean(isError));
     feedback.hidden = false;
-  };
-
-  const leave = (outcome) => {
-    try { window.localStorage.setItem(doneKey, outcome); }
-    catch (error) { /* The queue then moves on by position alone. */ }
-    window.location.href = form.dataset.nextUrl;
   };
 
   const cell = (text) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
@@ -116,20 +112,23 @@
       return;
     }
     tab.opener = null;
+    const copy = prepared.querySelector("textarea");
+    copy.hidden = !tooLong;
+    copy.value = tooLong ? text : "";
+    prepared.hidden = false;
     if (!tooLong) {
-      leave("submitted");
+      show("Select Start discussion on GitHub to publish. Your draft " +
+        "stays here until you are ready for the next case.");
       return;
     }
-    try { window.localStorage.setItem(doneKey, "submitted"); }
-    catch (error) { /* Nothing to keep. */ }
-    prepared.querySelector("textarea").value = text;
-    prepared.hidden = false;
     show("Your review is longer than a prefilled link allows, so GitHub " +
       "opened with the title only. Paste the text below into the " +
       "discussion, select Start discussion, then go to the next case.");
   });
 
   form.querySelector(".review-skip").addEventListener("click", () => {
-    leave("skipped");
+    try { window.localStorage.setItem(doneKey, "skipped"); }
+    catch (error) { /* The queue then moves on by position alone. */ }
+    window.location.href = form.dataset.nextUrl;
   });
 })();

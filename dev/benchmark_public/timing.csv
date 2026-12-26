@@ -1,0 +1,25 @@
+case,id,page,lines,target,field,values,unit,tolerance,scope
+T01,NCT05425719,30,1370:1374,sample_window,TIME,90;2;2/120;5;5,minutes,0,Stratum 1 PK only not vital signs at 90
+T02,NCT05425719,30,1386:1396,sample_window,TIME,480;5;5/600;5;5/720;5;5,minutes,0,Stratum 1 PK only not vital signs or ECG
+T03,NCT03311373,29,1251:1253,sample_window,TIME,2;1;1/6;1;1,minutes,0,Table 7-1 recommended postdose assessments
+T04,NCT03814005,103,7230:7235,sample_window,TIME,30;5;5,minutes,0,Part A only relative to infusion completion per footnote d
+T05,NCT03814005,103,7230;7231;7245;7246;7247,sample_window,TIME,24;1;1/48;1;1/72;1;1,hours,0,Part A only relative to infusion initiation per footnote e
+T06,NCT01778634,35,1528:1531,duration,DUR,60,min,5,Plan only not time from enrollment or weight-based dose
+T07,NCT03814005,55,3916:3918,duration,DUR,60,minutes,10,Planned duration not interrupted infusions
+T08,NCT04040621,31,1378:1380,duration,DUR,120,minute,10,Planned duration of CAZ-AVI not the subsequent flush
+T09,NCT06316973,20,453:456,duration,DUR,10,minute,0,Nominal infusion only not the pre-dose allowance or postdose time origin
+U01,NCT05305547,65,2838:2846,hold,,,,0,Subpopulations have different sampling plans with unbound groups
+U02,NCT05234736,48,1686:1691,hold,,,,0,Sampling in hours with tolerances stated in minutes
+U03,NCT03541356,30,1354:1360,hold,,,,0,Conditional cohorts and shifted times
+U04,NCT03077607,42,1712:1716,hold,,,,0,Range cutpoints are not nominal draws
+U05,NCT03493698,35,1645:1648,hold,,,,0,PD not PK
+U06,NCT02445248,34,1301,hold,,,,0,Infusion interval removed by amendment
+U07,NCT04155567,32,1924:1928,hold,,,,0,Loading and maintenance not mapped to events
+U08,NCT03369340,51,2198:2204,hold,,,,0,Unbound ad libitum phase and mixed time units
+U09,NCT05425719,30,1392:1394,hold,,,,0,ECG and vital signs not PK
+U10,NCT03814005,105,7388:7390,hold,,,,0,Vital signs with two separate time origins not PK
+U11,NCT06316973,20,490:492,hold,,,,0,Conditional rule for interrupted infusion
+U12,NCT01778634,35,1524:1525,hold,,,,0,Vital signs only
+U13,NCT03311373,29,1251;1252;1254;1255;1256,hold,,,,0,Mixed minutes and hours within one table block
+U14,NCT03493698,34,1629:1632,hold,,,,0,Percent window and relative cutpoints without exact nominal samples
+U15,NCT06316973,20,458:463,hold,,,,0,Mixed units and interval edges in a combined schedule

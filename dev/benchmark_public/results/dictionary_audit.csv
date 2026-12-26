@@ -1,0 +1,8 @@
+"source","dataset","variables","text","contiguous_order","missing_key_fields","rows","missing_columns","extra_columns","bad_types","date_columns","over_length","long_rows","long_fields","missing_keys","duplicate_keys"
+"E2E","ADPC",122,67,TRUE,"",,,,,,,,"",,
+"E2E","ADPPK",67,22,FALSE,"PARAMCD;AVISITN",,,,,,,,"",,
+"PILOT","ADADAS",40,20,TRUE,"",12463,0,0,0,3,0,0,"",0,0
+"PILOT","ADAE",55,38,TRUE,"",1191,0,0,0,4,1,718,"ADURU",11,0
+"PILOT","ADLBC",46,22,TRUE,"",37132,0,0,0,3,0,0,"",741,0
+"PILOT","ADSL",49,29,TRUE,"",254,0,0,0,5,0,0,"",0,0
+"PILOT","ADTTE",26,14,TRUE,"",254,0,0,0,4,0,0,"",0,0

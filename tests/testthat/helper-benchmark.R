@@ -1,7 +1,7 @@
 # Benchmark cases: one small dataset per case, about one situation, with the
 # checks that must flag it. A case names every check that flags, so it also
-# says which checks must stay quiet: half of the cases are study designs that
-# look like an error and are none.
+# says which checks must stay quiet. Some cases are study designs that look
+# like an error and are none.
 #
 # The datasets are constructed, not taken from a study. `about` says what
 # happened to the data in words a reviewer of the case can judge. The script
@@ -168,20 +168,80 @@ bench_exclusion <- function() {
 }
 
 # A case. `check` is the check of the checklist the case is about, `flag`
-# names every check that must flag the dataset, and `rows` the records a check
-# must flag, by check. `gap` says what the package does not do yet, for a case
+# names every check that must flag the dataset. `rows`, `subjects` and `targets`
+# give exact sets of record numbers, subject IDs or summary targets by check,
+# independently of the example subject to draw.
+# `gap` says what the package does not do yet, for a case
 # whose expected result it does not give. The rest is for the reviewer:
 # `subject` to draw (none: all subjects), `changed` records to point out, and
 # `watch` checks whose message is shown. `version` goes up by one when a case
 # is reworked after a review: its earlier reviews then no longer count, and it
-# is offered for review again.
+# is offered for review again. Watched checks must pass unless explicitly
+# listed in `flag` or `skip`.
 bench_case <- function(id, check, title, about, data, flag = character(),
                        rows = list(), subject = NULL, changed = integer(),
-                       watch = union(check, flag), gap = NULL, version = 1) {
+                       watch = union(check, flag), gap = NULL, version = 1,
+                       skip = character(), subjects = list(),
+                       targets = list()) {
   list(
     id = id, check = check, title = title, about = about, data = data,
     flag = flag, rows = rows, subject = subject, changed = changed,
-    watch = watch, gap = gap, version = version
+    watch = watch, gap = gap, version = version, skip = skip,
+    subjects = subjects, targets = targets
+  )
+}
+
+# Some summaries include unaffected comparison groups as context.
+benchmark_targets <- function(result) {
+  if (!is.null(result$subject_list) && is.null(result$summary_table)) {
+    tab <- result$subject_list
+    keys <- intersect(
+      c("STUDYID", "ID", "OCC", "PERIOD", "n_quantifiable"), names(tab)
+    )
+    fields <- lapply(keys, function(key) paste0(key, "=", tab[[key]]))
+    return(do.call(paste, c(fields, sep = ", ")))
+  }
+  tab <- result$summary_table
+  if (is.null(tab)) return(character())
+  for (column in intersect(c("flagged", "unexpected"), names(tab))) {
+    tab <- tab[which(tab[[column]]), , drop = FALSE]
+  }
+  key <- intersect(c("variable", "pair", "DVID"), names(tab))
+  if (!length(key)) return(character())
+  unique(as.character(tab[[key[1]]]))
+}
+
+# Shared by the test suite and the published benchmark. A quiet control is
+# evidence only when its watched checks actually ran, or a skip was specified.
+score_benchmark <- function(case, findings) {
+  results <- attr(findings, "results")
+  status <- stats::setNames(findings$status, findings$check_id)
+  expected <- stats::setNames(rep("pass", length(case$watch)), case$watch)
+  expected[case$flag] <- "flag"
+  expected[case$skip] <- "skip"
+  flagged <- names(status)[status == "flag"]
+  actual <- status[names(expected)]
+  wrong_rows <- vapply(names(case$rows), function(id) {
+    !setequal(results[[id]]$flagged_records[[".rowid"]], case$rows[[id]])
+  }, logical(1))
+  wrong_subjects <- vapply(names(case$subjects), function(id) {
+    !setequal(results[[id]]$subjects, as.character(case$subjects[[id]]))
+  }, logical(1))
+  wrong_targets <- vapply(names(case$targets), function(id) {
+    !setequal(benchmark_targets(results[[id]]), case$targets[[id]])
+  }, logical(1))
+  problems <- list(
+    errors = names(status)[status == "error"],
+    missed = setdiff(case$flag, flagged),
+    extra = setdiff(flagged, case$flag),
+    wrong_status = names(expected)[is.na(actual) | actual != expected],
+    wrong_rows = names(case$rows)[wrong_rows],
+    wrong_subjects = names(case$subjects)[wrong_subjects],
+    wrong_targets = names(case$targets)[wrong_targets]
+  )
+  list(
+    expected = expected, flagged = flagged, problems = problems,
+    as_expected = !any(lengths(problems))
   )
 }
 

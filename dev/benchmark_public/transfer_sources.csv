@@ -1,0 +1,15 @@
+id,kind,file,sha256,expected_import,url
+NCT04995419,protocol,NCT04995419_Prot_000.pdf,c9d8b82a2f6bcec32210857494d83a4a208c578f143815251e4c35e53fdba883,read,https://cdn.clinicaltrials.gov/large-docs/19/NCT04995419/Prot_000.pdf
+NCT02471716,protocol,NCT02471716_Prot_000.pdf,3cb94e3f768fdcbd3ccb2a56f2bcf0d8e23a66d16b06a4d4c20d47e57c6a41c6,read,https://cdn.clinicaltrials.gov/large-docs/16/NCT02471716/Prot_000.pdf
+NCT04295759,protocol,NCT04295759_Prot_SAP_000.pdf,b36eeb95d9e948287fb406d326c81191d277abf43aaabe4dc269aa8bbc4f2a3d,read,https://cdn.clinicaltrials.gov/large-docs/59/NCT04295759/Prot_SAP_000.pdf
+NCT02526017,protocol,NCT02526017_Prot_000.pdf,447b52f9caca5155450f027e46bf2ce63e288f3e1ac404e116fa8a373dba0e69,read,https://cdn.clinicaltrials.gov/large-docs/17/NCT02526017/Prot_000.pdf
+NCT03443830,protocol,NCT03443830_Prot_SAP_000.pdf,4efae034f6acb70fd821fee919610ac523722c8ab10b6a55c7ffa08f99cdbc21,read,https://cdn.clinicaltrials.gov/large-docs/30/NCT03443830/Prot_SAP_000.pdf
+NCT02898116,protocol,NCT02898116_Prot_SAP_000.pdf,52ce1d555a6c13cda980522abbef65c340475553b2fe8952ebf21f2b65debee4,read,https://cdn.clinicaltrials.gov/large-docs/16/NCT02898116/Prot_SAP_000.pdf
+NCT03837353,protocol,NCT03837353_Prot_SAP_000.pdf,f20b16ea0aae7def4065ddaed0c008f25532de0a53935911f0657dd035ecd459,read,https://cdn.clinicaltrials.gov/large-docs/53/NCT03837353/Prot_SAP_000.pdf
+NCT01884311,protocol,NCT01884311_Prot_000.pdf,5bf72322868a454d3b4d6fd91b12243eaa3733e47f174873462995a6ca879e93,read,https://cdn.clinicaltrials.gov/large-docs/11/NCT01884311/Prot_000.pdf
+NCT06356610,protocol,NCT06356610_Prot_000.pdf,bfb2f749c933a5f9779fd231b6e8977bddc89cbcb8e99eb0782f1cff5e51b06a,read,https://cdn.clinicaltrials.gov/large-docs/10/NCT06356610/Prot_000.pdf
+NCT05891158,protocol,NCT05891158_Prot_000.pdf,6a272d4a8946c4ad54c8814c4592b6c1adb8f4a109508e883a6c58d9a7dfb048,read,https://cdn.clinicaltrials.gov/large-docs/58/NCT05891158/Prot_000.pdf
+NCT06072170,protocol,NCT06072170_Prot_000.pdf,78ade9512213641e04876fffee93f28aaad4e260d626085bc0c6bf5a7f5cad65,read,https://cdn.clinicaltrials.gov/large-docs/70/NCT06072170/Prot_000.pdf
+NCT06093659,protocol,NCT06093659_Prot_000.pdf,31c255c6d154447c90ebf820aa9dc5cc8a65c53a8bd4924389f04ae89747ce72,read,https://cdn.clinicaltrials.gov/large-docs/59/NCT06093659/Prot_000.pdf
+NCT03575793,protocol,NCT03575793_Prot_SAP_000.pdf,748626798749220556c053e21ddf53823f009c37f6bdeab4cb0109559b021a72,read,https://cdn.clinicaltrials.gov/large-docs/93/NCT03575793/Prot_SAP_000.pdf
+NCT04415073,protocol,NCT04415073_Prot_SAP_000.pdf,600086ce226ee56bc2acad199379ea399e54932f34d68911eac0236e1d7d2906,read,https://cdn.clinicaltrials.gov/large-docs/73/NCT04415073/Prot_SAP_000.pdf
