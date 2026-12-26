@@ -28,6 +28,7 @@ mod_data_upload_ui <- function(id) {
         )
       ),
       uiOutput(ns("map_status")),
+      uiOutput(ns("pk_endpoint")),
       uiOutput(ns("map_panel")),
       uiOutput(ns("cov_panel")),
       uiOutput(ns("confirm_ui"))
@@ -127,6 +128,7 @@ mod_data_upload_server <- function(id) {
     confirmed <- reactiveVal(NULL)
     load_data <- function(data, name, issues_example = FALSE) {
       confirmed(NULL)
+      updateSelectInput(session, "dv_scale", selected = "linear")
       loaded(list(
         data = tibble::as_tibble(data), name = name,
         issues_example = issues_example
@@ -210,19 +212,47 @@ mod_data_upload_server <- function(id) {
       m[m %in% names(raw())]
     })
 
+    outcome_types <- reactive({
+      if (length(reused())) return(character())
+      event_input(mapped())$types
+    })
+    output$pk_endpoint <- renderUI({
+      types <- outcome_types()
+      if (length(types) < 2) return(NULL)
+      selectInput(
+        ns("pk_ytype"), "PK observation type (YTYPE)",
+        choices = c("Select a PK endpoint" = "", types), selected = ""
+      )
+    })
+    pk_type <- reactive({
+      if (length(outcome_types()) < 2) return(NULL)
+      input$pk_ytype %||% ""
+    })
+    scale_dv <- reactive(input$dv_scale %||% "linear")
+    selection <- reactive({
+      if (length(reused())) return(NULL)
+      tryCatch(event_input(mapped(), pk_type()), error = function(e) NULL)
+    })
+    derive_evid <- reactive({
+      !"EVID" %in% c(names(guesses()), names(current_mapping())) &&
+        !is.null(selection()$events)
+    })
     derive_mdv <- reactive({
       !"MDV" %in% c(names(guesses()), names(current_mapping())) &&
-        "EVID" %in% names(current_mapping())
+        ("EVID" %in% names(current_mapping()) || derive_evid())
     })
     core_missing <- reactive({
-      available <- c(names(current_mapping()), if (derive_mdv()) "MDV")
+      available <- c(
+        names(current_mapping()), if (derive_evid()) "EVID",
+        if (derive_mdv()) "MDV"
+      )
       setdiff(core_vars, available)
     })
     reused <- reactive({
       cm <- current_mapping()
       unique(cm[duplicated(cm)])
     })
-    mapping_ok <- reactive(length(core_missing()) == 0 && length(reused()) == 0)
+    mapping_ok <- reactive(length(core_missing()) == 0 && !is.null(selection()))
 
     observeEvent(raw(), {
       updateTextInput(session, "filter_val", value = "")
@@ -303,6 +333,8 @@ mod_data_upload_server <- function(id) {
           ),
           "warning"
         )
+      } else if (is.null(selection())) {
+        ui_notice("Confirm PK YTYPE and check event coding.", "warning")
       } else if (length(missing) > 0) {
         ui_notice(
           paste0(
@@ -314,18 +346,21 @@ mod_data_upload_server <- function(id) {
       } else if (pending()) {
         ui_notice(
           paste(
-            "The mapping or the covariates changed after they were",
-            "confirmed. The checks use the confirmed ones until you",
+            "Mapping, endpoint, DV scale or covariates changed.",
+            "Checks use the confirmed settings until you",
             "update them below."
           ),
           "warning"
         )
-      } else if (derive_mdv()) {
+      } else if (derive_evid() || derive_mdv()) {
         ui_notice(
           paste0(
             if (!is.null(confirmed())) "Mapping confirmed. ",
-            "MDV derived from EVID: 0 for observations, 1 otherwise. ",
-            "CORE-STRUCT-001 will flag the missing source MDV."
+            if (derive_evid()) "EVID inferred from separate AMT and DV rows. ",
+            if (derive_mdv()) {
+              "MDV derived from EVID: 0 for observations, 1 otherwise. "
+            },
+            "CORE-STRUCT-001 will flag the missing source fields."
           ),
           "warning"
         )
@@ -380,12 +415,17 @@ mod_data_upload_server <- function(id) {
 
     map_groups <- list(
       "Core" = core_vars,
-      "Timing" = c("NTIME", "VISIT"),
-      "Dosing" = c("CMT", "RATE", "DUR", "II", "ADDL", "SS", "DVID", "ROUTE"),
+      "Timing" = c("NTIME", "TAD", "VISIT"),
+      "Dosing" = c(
+        "CMT", "RATE", "DUR", "II", "ADDL", "SS", "DVID", "ROUTE",
+        "DRUGID", "PLANAMT"
+      ),
       "Occasion / period" = c("OCC", "DOSNO", "PERIOD"),
       "Study and subject" = c("STUDYID", "USUBJID"),
-      "Flags and labels" = c("BLQ", "LLOQ", "EXCL", "EXCLRSN", "ANALYTE"),
-      "Standard covariates" = c("AGE", "WT", "BMI", "SEX", "RACE")
+      "Flags and labels" = c(
+        "BLQ", "LLOQ", "EXCL", "EXCLRSN", "ANALYTE", "YTYPE"
+      ),
+      "Standard covariates" = c("AGE", "WT", "HT", "CRCL", "BMI", "SEX", "RACE")
     )
 
     output$map_panel <- renderUI({
@@ -411,7 +451,18 @@ mod_data_upload_server <- function(id) {
         title <- sprintf(
           "%s (%d of %d matched)", gname, sum(vars %in% names(g)), length(vars)
         )
-        bslib::accordion_panel(title, body, value = gname)
+        bslib::accordion_panel(
+          title, body,
+          if (gname == "Core") {
+            selectInput(
+              ns("dv_scale"), "Input DV scale (LLOQ on linear scale)",
+              choices = c(
+                "Linear" = "linear", "Natural log" = "log", "Log10" = "log10"
+              )
+            )
+          },
+          value = gname
+        )
       })
       open <- if (all(core_vars %in% names(g))) FALSE else "Core"
       do.call(
@@ -434,7 +485,7 @@ mod_data_upload_server <- function(id) {
     )
 
     cov_choices <- reactive({
-      standard <- c("AGE", "WT", "BMI", "SEX", "RACE")
+      standard <- c("AGE", "WT", "HT", "CRCL", "BMI", "SEX", "RACE")
       setdiff(names(mapped()), setdiff(names(nmpk_var_dictionary()), standard))
     })
 
@@ -520,18 +571,30 @@ mod_data_upload_server <- function(id) {
       }
       now <- current_covariates()[names(was$covariates)]
       !identical(was$mapping, current_mapping()) ||
+        !identical(was$pk_ytype, pk_type()) ||
+        !identical(was$scale, scale_dv()) ||
         !all(mapply(setequal, was$covariates, now))
     })
 
     observeEvent(input$confirm, {
       req(mapping_ok())
+      candidate <- tryCatch(
+        prepare_dataset(
+          raw(), current_mapping(), loaded()$name,
+          covariates = current_covariates(),
+          ignore = ignored(), pk_ytype = pk_type(), dv_scale = scale_dv()
+        ),
+        error = function(e) {
+          showNotification(conditionMessage(e), type = "error")
+          NULL
+        }
+      )
+      req(candidate)
       applied(list(
-        mapping = current_mapping(), covariates = current_covariates()
+        mapping = current_mapping(), covariates = current_covariates(),
+        pk_ytype = pk_type(), scale = scale_dv()
       ))
-      confirmed(prepare_dataset(
-        raw(), current_mapping(), loaded()$name,
-        covariates = current_covariates(), ignore = ignored()
-      ))
+      confirmed(candidate)
     })
 
     # Trust the load event, never a user-supplied filename or column names.
@@ -542,7 +605,8 @@ mod_data_upload_server <- function(id) {
         return(FALSE)
       }
       expected <- cov_guess()[names(was$covariates)]
-      identical(was$mapping, guesses()) &&
+      identical(was$mapping, guesses()) && is.null(was$pk_ytype) &&
+        identical(was$scale, "linear") &&
         all(mapply(setequal, was$covariates, expected))
     })
     list(

@@ -1,0 +1,13 @@
+study,mode,rows,subjects,missing_core,study_type,pass,flag,skip,error,subjects_linked,unlinked_flags
+tobramycin,as_read,2053,97,MDV;DV;AMT,Multiple Dose,12,2,24,0,1,1
+tobramycin,pk_events,2053,97,,Multiple Dose,19,2,17,0,5,0
+veralipride,as_read,191,12,EVID;MDV;DV,,4,1,33,0,0,1
+veralipride,pk_events,191,12,,Single Dose,17,1,20,0,1,0
+theophylline,as_read,132,12,EVID;MDV;DV,,7,1,30,0,0,1
+theophylline,pk_events,132,12,,Single Dose,20,1,17,0,1,0
+remifentanil,as_read,6046,65,EVID,IV,7,1,30,0,0,1
+remifentanil,pk_events,2057,65,,Single Dose;IV,21,1,16,0,1,0
+ceftolozane,as_read,3376,13,,Multiple Dose;IV,21,3,14,0,9,0
+ceftolozane,pk_events,3376,13,,Multiple Dose;IV,21,3,14,0,9,0
+nimotuzumab,as_read,441,12,,Multiple Dose;IV,22,1,15,0,1,0
+nimotuzumab,pk_events,441,12,,Multiple Dose;IV,23,1,14,0,1,0

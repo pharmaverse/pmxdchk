@@ -75,9 +75,7 @@ review_summary <- function(findings) {
         anyDuplicated(findings$check_id)) {
     stop("Supply the full findings from run_nmpk_checks().")
   }
-  priority <- match(checks$severity, c("Critical", "High", "Medium"))
   ids <- checks$check_id[status == "flag"]
-  ids <- ids[order(priority[status == "flag"])]
   context <- lapply(ids, function(id) {
     e <- pmxdchk::review_evidence(findings, id)
     data.frame(
@@ -85,9 +83,11 @@ review_summary <- function(findings) {
       n_flagged = e$n_flagged, unit = e$unit
     )
   })
+  priority <- vapply(context, function(x) x$severity, character(1))
+  position <- order(match(priority, c("Critical", "High", "Medium")))
   list(
     counts = vapply(outcomes, function(s) sum(status == s), integer(1)),
-    flagged = ids, context = do.call(rbind, context)
+    flagged = ids[position], context = do.call(rbind, context[position])
   )
 }
 

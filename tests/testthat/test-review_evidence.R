@@ -25,6 +25,17 @@ test_that("review evidence counts overlap without sending identifiable data", {
   expect_identical(serialize(f, NULL), before)
 })
 
+test_that("duplicate evidence uses the resolved priority and never free text", {
+  grid <- Filter(function(x) {
+    x$id == "grid-event-pair"
+  }, cases_external_review())[[1]]
+  f <- run_benchmark_case(grid)
+  id <- "CORE-STRUCT-005"
+  expect_identical(review_evidence(f, id)$severity, "Medium")
+  attr(f, "results")[[id]]$severity <- "private-value"
+  expect_identical(review_evidence(f, id)$severity, "High")
+})
+
 test_that("shared IDs are not evidence of shared records", {
   f <- run_nmpk_checks(pmxdchk::adppk_corrupted)
   related <- review_evidence(f, "CORE-DOSE-001")$related

@@ -23,8 +23,9 @@ no documented overlap, not that a relationship is ruled out.
 }
 \details{
 A read-only interface for review tools. The rule, title,
-guidance, unit and severity come from the check registry, never from user
-text. Only counts leave the matching step. In particular, the result has
+guidance, unit and default severity come from the check registry. Only
+the predefined lower priority of auxiliary duplicate events can override
+the default. Only counts leave the matching step. The result has
 no dataset attributes, file name, row numbers, identifiers or messages.
 Counts, including small cells, may still be sensitive.
 }

@@ -18,7 +18,8 @@
 #' @return A data frame of separate study checks with status (`pass`, `flag`,
 #'   `skip`, `review`), counts, reasons, provenance and human approval.
 #'   The `"details"` attribute holds exceptions with 1-based analysis and
-#'   source row numbers. A flag takes precedence over any additional rows
+#'   source row numbers. Analysis rows refer to the original input before
+#'   endpoint selection. A flag takes precedence over any additional rows
 #'   requiring manual review. Core findings are never modified.
 #' @export
 #' @examples
@@ -53,6 +54,10 @@ run_enhanced_checks <- function(findings, approved, units = character(),
         rule_gap("Evaluation failed. Verify inputs and rule.", "review")
       }
     )
+    if (!uses_raw_input(r) && nrow(value$details)) {
+      rows <- value$details$dataset_row
+      value$details$dataset_row <- dataset$data[[".rowid"]][rows]
+    }
     value$details$rule_id <- rep(r$rule_id, nrow(value$details))
     value
   })
@@ -156,15 +161,20 @@ rule_rows <- function(data, where) {
   which(keep)
 }
 
+#' Dictionary keys and storage checks use the entire original table.
+#' @noRd
+uses_raw_input <- function(r) {
+  r$kind %in% c("type", "length", "metadata", "position") ||
+    (r$kind == "key" && r$origin == "Local spec")
+}
+
 #' @noRd
 study_check <- function(r, dataset, study_type, units, source) {
   k <- r$kind
   v <- tokens(r$values)
   field <- r$field
   tol <- r$tolerance
-  meta <- k %in% c("type", "length", "metadata", "position")
-  # Dictionary keys refer to input columns, before analysis mapping.
-  raw_input <- meta || (k == "key" && r$origin == "Local spec")
+  raw_input <- uses_raw_input(r)
   d <- if (raw_input) dataset$raw else dataset$data
   rows <- rule_rows(d, r$where)
   if (is.null(rows)) {
@@ -187,6 +197,10 @@ study_check <- function(r, dataset, study_type, units, source) {
   }
   inputs <- c(
     field, names(key_pairs(r$where, condition = TRUE)),
+    if (k %in% c(
+      "dose", "steady_state", "duration", "interval", "washout", "predose",
+      "min_samples", "sample_window", "concentration", "blq", "assay_limit"
+    )) "EVID",
     if (k %in% c("min_samples", "concentration")) "MDV",
     if (k == "source_match") names(key_pairs(r$group)) else tokens(r$group)
   )
@@ -215,7 +229,7 @@ study_check <- function(r, dataset, study_type, units, source) {
     }
     return(rule_gap(paste("Field unavailable:", field)))
   }
-  if (meta) {
+  if (raw_input) {
     return(check_metadata(d, rows, r, v))
   }
   if ("ID" %in% group) {

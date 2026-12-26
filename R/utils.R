@@ -169,6 +169,69 @@ scheduled_count <- function(elapsed, ii, addl) {
   pmin(floor(ratio + 4 * .Machine$double.eps * abs(ratio)), addl)
 }
 
+#' Identify independent dose histories within a subject and clock sequence
+#'
+#' DRUGID explicitly connects products across compartments. In its absence
+#' infer separate histories only from multiple matched dose/sample compartments.
+#' A single depot and several measured compartments still share one input.
+#'
+#' @param data A mapped dataset.
+#' @return Period keys, unresolved observations, clock-only observations and
+#'   a CMT inference indicator.
+#' @noRd
+dose_histories <- function(data) {
+  period <- event_period(data)
+  dose <- is_dose(data$EVID)
+  obs <- is_obs(data$EVID)
+  inferred <- FALSE
+  unresolved <- rep(FALSE, nrow(data))
+  clock_only <- rep(FALSE, nrow(data))
+  product <- rep("", nrow(data))
+  if ("DRUGID" %in% names(data)) {
+    product <- known_ids(data$DRUGID)
+    unresolved <- obs & is.na(product)
+  } else if ("CMT" %in% names(data)) {
+    cmt <- known_ids(data$CMT)
+    cmt[cmt %in% "0"] <- NA_character_
+    # Inspect only histories with more than one distinct dosing compartment.
+    keys <- unique(data.frame(period = period[dose], cmt = cmt[dose]))
+    multiple <- keys$period[duplicated(keys$period)]
+    rows <- which(period %in% multiple & (dose | obs))
+    for (i in split(rows, period[rows])) {
+      d <- i[dose[i]]
+      o <- i[obs[i]]
+      matched <- intersect(stats::na.omit(cmt[d]), stats::na.omit(cmt[o]))
+      if (length(matched) >= 2L) {
+        inferred <- TRUE
+        product[i] <- cmt[i]
+        unresolved[o] <- !cmt[o] %in% matched
+      } else if (length(matched) == 1L && all(cmt[o] %in% matched) &&
+                   length(unique(data$TIME[d])) == 1L &&
+                   all(data[["ADDL"]][d] %in% c(NA, 0))) {
+        # A single endpoint after simultaneous inputs has a common start
+        # but no unique amount. Never take the last dose as its denominator.
+        clock_only[o] <- TRUE
+      } else if (length(unique(stats::na.omit(cmt[o]))) > 1L ||
+                   anyDuplicated(data$TIME[d])) {
+        unresolved[o] <- TRUE
+      }
+    }
+  }
+  if (anyNA(product) || any(product != "") || any(unresolved)) {
+    # Never let two missing product labels match one another.
+    unknown <- is.na(product) | unresolved
+    key <- paste(period, product)
+    period <- match(key, unique(key))
+    period[unknown] <- nrow(data) + which(unknown)
+    unmatched <- obs & !period %in% period[dose]
+    unresolved <- unresolved | (unmatched & (is.na(product) | product != ""))
+  }
+  list(
+    period = period, unresolved = unresolved, clock_only = clock_only,
+    inferred = inferred
+  )
+}
+
 #' Where each record stands after the subject's latest dose
 #'
 #' Tied explicit events keep their input order. A scheduled additional dose
@@ -176,18 +239,23 @@ scheduled_count <- function(elapsed, ii, addl) {
 #'
 #' @param data A mapped NMPK dataset.
 #' @return A list with elapsed `time`, `first` dose indicator, reference
-#'   `amount` (first dose before dosing starts), and dosing `interval`.
+#'   `amount` (first dose before dosing starts), dosing `interval` and
+#'   `unresolved` product references and `clock_only` shared starts.
 #' @noRd
 since_dose <- function(data) {
   n <- nrow(data)
   out <- list(
     time = rep(NA_real_, n), first = rep(NA, n),
-    amount = rep(NA_real_, n), interval = rep(NA_integer_, n)
+    amount = rep(NA_real_, n), interval = rep(NA_integer_, n),
+    unresolved = rep(FALSE, n), clock_only = rep(FALSE, n)
   )
   if (!n || !all(c("ID", "TIME", "EVID") %in% names(data))) {
     return(out)
   }
-  period <- event_period(data)
+  history <- dose_histories(data)
+  period <- history$period
+  out$unresolved <- history$unresolved
+  out$clock_only <- history$clock_only
   ord <- order(period, data$TIME)
   valid <- !is.na(data$ID) & is.finite(data$TIME)
   dose <- (is_dose(data$EVID) & valid)[ord]
@@ -249,7 +317,8 @@ since_dose <- function(data) {
   out$first[ord[usable]] <- from[usable] == first[usable] & repeats[usable] == 0
   from[is.na(from)] <- first[is.na(from)]
   out$amount[ord] <- amount[from]
-  out$amount[!valid] <- NA_real_
+  out$amount[!valid | history$clock_only] <- NA_real_
+  out$first[history$clock_only & is.finite(out$time)] <- TRUE
   out
 }
 
@@ -282,7 +351,7 @@ obs_group <- function(data) {
     rep(TRUE, nrow(data))
   }
   grp <- rep("", nrow(data))
-  for (v in intersect(c("DVID", "CMT", "ANALYTE"), names(data))) {
+  for (v in intersect(c("DRUGID", "DVID", "CMT", "ANALYTE"), names(data))) {
     x <- data[[v]]
     if (length(unique(x[obs & !is.na(x)])) > 1) {
       grp <- paste0(grp, v, "=", x, " ")
@@ -405,6 +474,6 @@ cov_plausibility_rules <- function() {
 review_columns <- function() {
   c(
     "TIME", "NTIME", "EVID", "MDV", "DV", "AMT", "CMT", "DVID", "OCC",
-    "RATE", "DUR", "SS", "ADDL", "II"
+    "RATE", "DUR", "SS", "ADDL", "II", "TAD", "DRUGID", "PLANAMT", "YTYPE"
   )
 }

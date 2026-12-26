@@ -9,7 +9,9 @@ run_nmpk_checks(
   mapping = NULL,
   thresholds = default_thresholds(),
   dataset = NULL,
-  covariates = NULL
+  covariates = NULL,
+  pk_ytype = NULL,
+  dv_scale = "linear"
 )
 }
 \arguments{
@@ -36,6 +38,17 @@ By default the name of the object passed as \code{data}.}
 canonical or column name: \code{continuous}, \code{categorical}, and
 \code{time_varying} (the continuous ones that change within a subject by
 design). When \code{NULL}, they are guessed with \code{\link[=guess_covariates]{guess_covariates()}}.}
+
+\item{pk_ytype}{Optional single \code{YTYPE} value for a mixed PK/PD table.
+Keeps that observation type and all non-observation rows. With no
+\code{EVID}, events can be derived only when positive amounts and observed
+DVs are mutually exclusive and the opposite field is missing. A mixed
+\code{YTYPE} table needs an explicit selection for that derivation.}
+
+\item{dv_scale}{Scale of observed DV: \code{"linear"} (unchanged), \code{"log"}
+(natural log), or \code{"log10"}. Only uncensored observations with MDV 0
+are back-transformed. Supply LLOQ on the linear scale. The original
+data and original row numbers are retained.}
 }
 \value{
 A tibble with one row per check or summary: \code{check_id}, \code{title},

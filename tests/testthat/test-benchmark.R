@@ -16,7 +16,7 @@ test_that("a dataset without MDV is still checked", {
 test_that("real datasets are flagged only where a reviewer would look", {
   skip_if_not_installed("nlme")
   for (case in benchmark_real_cases()) {
-    score <- score_benchmark(case, run_nmpk_checks(case$data))
+    score <- score_benchmark(case, run_benchmark_case(case))
     expect_true(score$as_expected, info = case$id)
   }
 })
@@ -28,7 +28,7 @@ test_that("each benchmark case is flagged by its checks and by no other", {
   for (case in cases) {
     # A case with a known gap must still show it: once the package gives the
     # expected result, the gap is closed and its note goes.
-    score <- score_benchmark(case, run_nmpk_checks(case$data))
+    score <- score_benchmark(case, run_benchmark_case(case))
     problems <- unlist(score$problems)
     detail <- paste(
       c(case$id, paste(names(problems), problems)), collapse = " "
@@ -58,6 +58,19 @@ test_that("every check of the catalogue has a benchmark case", {
         case$flag
       )
   }, logical(1))))
+})
+
+test_that("correct rows with a wrong dose reference or severity fail review", {
+  case <- Filter(function(x) {
+    x$id == "paired-product-outlier"
+  }, benchmark_cases())[[1]]
+  f <- run_benchmark_case(case)
+  expect_true(score_benchmark(case, f)$as_expected)
+  attr(f, "results")[[case$check]]$flagged_records$reference_amount <- 1
+  attr(f, "results")[[case$check]]$severity <- "Medium"
+  score <- score_benchmark(case, f)
+  expect_equal(score$problems$wrong_evidence, case$check)
+  expect_equal(score$problems$wrong_priority, case$check)
 })
 
 test_that("an execution error cannot satisfy a benchmark expectation", {

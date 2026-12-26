@@ -5,7 +5,7 @@
 #'   `.period` (clock sequence) and `.group` (see `obs_group()`).
 #' @noRd
 add_review_columns <- function(data) {
-  data[[".rowid"]] <- seq_len(nrow(data))
+  if (!".rowid" %in% names(data)) data[[".rowid"]] <- seq_len(nrow(data))
   data[[".group"]] <- obs_group(data)
   data[[".period"]] <- event_period(data)
   data
@@ -139,8 +139,8 @@ plot_subject_profile <- function(sub, subject, log_y = TRUE) {
 #' @param data A mapped NMPK dataset.
 #' @param time_axis `"first"` for time since first dose (`TIME`) or `"last"`
 #'   for time after the most recent dose.
-#' @param color_by Name of a column to colour by, `"dose"` for the subject's
-#'   first dose amount, or `""` for no colouring.
+#' @param color_by Name of a column to colour by, `"dose"` for the first
+#'   applicable dose amount, or `""` for no colouring.
 #' @param log_y Whether to draw the concentration axis on a log scale.
 #' @param flagged Optional logical vector, one element per record of `data`;
 #'   the observations it marks are circled.
@@ -168,9 +168,14 @@ plot_population_profile <- function(data, time_axis = "first", color_by = "",
   }
   d$color <- if (color_by == "dose") {
     amt <- suppressWarnings(as.numeric(data$AMT))
-    first <- which(is_dose & !duplicated(ifelse(is_dose, id, NA)))
-    dose <- as.character(amt[first][match(id, id[first])])
-    ifelse(is.na(dose), "no dose", dose)
+    history <- dose_histories(data)
+    doses <- which(is_dose & is.finite(time) & !is.na(id))
+    doses <- doses[order(time[doses])]
+    first <- doses[match(history$period, history$period[doses])]
+    dose <- as.character(amt[first])
+    dose[is.na(dose)] <- "no dose"
+    dose[history$clock_only] <- "multiple inputs"
+    ifelse(history$unresolved, "unmatched", dose)
   } else if (nzchar(color_by)) {
     as.character(data[[color_by]])
   } else {

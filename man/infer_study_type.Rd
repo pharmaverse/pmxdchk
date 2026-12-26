@@ -22,6 +22,9 @@ does not decide which checks run.
 A dosing variable counts only when it carries a value: \code{ADDL}, \code{II}, \code{SS},
 \code{RATE}, and \code{DUR} must hold at least one non-missing value other than zero,
 and an occasion variable (\code{OCC}, \code{DOSNO}, \code{PERIOD}) more than one value.
+Multiple observed DVID, ANALYTE or DRUGID values suggest several analytes.
+Multiple matching dosing and observation compartments are a weaker signal
+when no product key is supplied. Confirm their meaning against the data.
 }
 \examples{
 df <- data.frame(

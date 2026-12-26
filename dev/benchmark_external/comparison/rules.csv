@@ -1,0 +1,493 @@
+study,mode,check_id,title,severity,status,flagged,unit,subjects,skip_reason
+tobramycin,as_read,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,flag,1,variable,0,
+tobramycin,as_read,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+tobramycin,as_read,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+tobramycin,as_read,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+tobramycin,as_read,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+tobramycin,as_read,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+tobramycin,as_read,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+tobramycin,as_read,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+tobramycin,as_read,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+tobramycin,as_read,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+tobramycin,as_read,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+tobramycin,as_read,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+tobramycin,as_read,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+tobramycin,as_read,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+tobramycin,as_read,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+tobramycin,as_read,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+tobramycin,as_read,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+tobramycin,as_read,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+tobramycin,as_read,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,No RATE/DUR variable present.
+tobramycin,as_read,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+tobramycin,as_read,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+tobramycin,as_read,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+tobramycin,as_read,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+tobramycin,as_read,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+tobramycin,as_read,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+tobramycin,as_read,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+tobramycin,as_read,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,flag,4,subject,4,
+tobramycin,as_read,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,flag,1,value,1,
+tobramycin,as_read,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+tobramycin,as_read,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+tobramycin,as_read,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+tobramycin,as_read,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+tobramycin,as_read,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+tobramycin,as_read,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+tobramycin,as_read,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+tobramycin,as_read,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+tobramycin,as_read,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+tobramycin,as_read,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+tobramycin,as_read,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+tobramycin,as_read,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+tobramycin,as_read,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+tobramycin,pk_events,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+tobramycin,pk_events,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+tobramycin,pk_events,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+tobramycin,pk_events,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+tobramycin,pk_events,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+tobramycin,pk_events,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+tobramycin,pk_events,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+tobramycin,pk_events,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+tobramycin,pk_events,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+tobramycin,pk_events,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+tobramycin,pk_events,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+tobramycin,pk_events,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+tobramycin,pk_events,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+tobramycin,pk_events,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+tobramycin,pk_events,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+tobramycin,pk_events,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+tobramycin,pk_events,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+tobramycin,pk_events,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+tobramycin,pk_events,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,No RATE/DUR variable present.
+tobramycin,pk_events,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+tobramycin,pk_events,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+tobramycin,pk_events,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+tobramycin,pk_events,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+tobramycin,pk_events,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+tobramycin,pk_events,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+tobramycin,pk_events,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+tobramycin,pk_events,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,flag,4,subject,4,
+tobramycin,pk_events,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,flag,1,value,1,
+tobramycin,pk_events,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+tobramycin,pk_events,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+tobramycin,pk_events,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+tobramycin,pk_events,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+tobramycin,pk_events,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+tobramycin,pk_events,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+tobramycin,pk_events,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+tobramycin,pk_events,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+tobramycin,pk_events,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+tobramycin,pk_events,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+tobramycin,pk_events,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+tobramycin,pk_events,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+tobramycin,pk_events,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+veralipride,as_read,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,flag,2,variable,0,
+veralipride,as_read,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+veralipride,as_read,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+veralipride,as_read,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+veralipride,as_read,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+veralipride,as_read,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+veralipride,as_read,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+veralipride,as_read,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+veralipride,as_read,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+veralipride,as_read,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+veralipride,as_read,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+veralipride,as_read,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+veralipride,as_read,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+veralipride,as_read,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+veralipride,as_read,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+veralipride,as_read,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+veralipride,as_read,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+veralipride,as_read,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+veralipride,as_read,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,No RATE/DUR variable present.
+veralipride,as_read,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+veralipride,as_read,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+veralipride,as_read,CORE-OBS-005,Concentration Outlier Detection,High,flag,1,record,1,
+veralipride,as_read,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+veralipride,as_read,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+veralipride,as_read,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+veralipride,as_read,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+veralipride,as_read,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+veralipride,as_read,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,skip,0,value,0,No continuous covariates available to review.
+veralipride,as_read,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,skip,0,subject-covariate,0,No fixed covariates available to check.
+veralipride,as_read,CORE-COV-005,Implausible Common Covariate Values,High,skip,0,value,0,No covariates with plausibility rules present.
+veralipride,as_read,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+veralipride,as_read,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+veralipride,as_read,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,Skipped: prerequisite check(s) not satisfied (CORE-COV-004).
+veralipride,as_read,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+veralipride,as_read,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+veralipride,as_read,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+veralipride,as_read,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+veralipride,as_read,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+veralipride,as_read,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+veralipride,as_read,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+veralipride,as_read,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+veralipride,pk_events,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+veralipride,pk_events,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+veralipride,pk_events,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+veralipride,pk_events,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+veralipride,pk_events,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+veralipride,pk_events,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+veralipride,pk_events,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+veralipride,pk_events,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+veralipride,pk_events,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+veralipride,pk_events,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+veralipride,pk_events,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+veralipride,pk_events,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+veralipride,pk_events,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+veralipride,pk_events,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+veralipride,pk_events,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+veralipride,pk_events,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+veralipride,pk_events,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+veralipride,pk_events,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+veralipride,pk_events,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,No RATE/DUR variable present.
+veralipride,pk_events,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+veralipride,pk_events,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+veralipride,pk_events,CORE-OBS-005,Concentration Outlier Detection,High,flag,1,record,1,
+veralipride,pk_events,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+veralipride,pk_events,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+veralipride,pk_events,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+veralipride,pk_events,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+veralipride,pk_events,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+veralipride,pk_events,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,skip,0,value,0,No continuous covariates available to review.
+veralipride,pk_events,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,skip,0,subject-covariate,0,No fixed covariates available to check.
+veralipride,pk_events,CORE-COV-005,Implausible Common Covariate Values,High,skip,0,value,0,No covariates with plausibility rules present.
+veralipride,pk_events,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+veralipride,pk_events,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+veralipride,pk_events,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,Skipped: prerequisite check(s) not satisfied (CORE-COV-004).
+veralipride,pk_events,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+veralipride,pk_events,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+veralipride,pk_events,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+veralipride,pk_events,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+veralipride,pk_events,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+veralipride,pk_events,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+veralipride,pk_events,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+veralipride,pk_events,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+theophylline,as_read,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,flag,2,variable,0,
+theophylline,as_read,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+theophylline,as_read,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+theophylline,as_read,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+theophylline,as_read,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+theophylline,as_read,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+theophylline,as_read,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+theophylline,as_read,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+theophylline,as_read,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+theophylline,as_read,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+theophylline,as_read,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+theophylline,as_read,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+theophylline,as_read,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+theophylline,as_read,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+theophylline,as_read,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+theophylline,as_read,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+theophylline,as_read,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+theophylline,as_read,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+theophylline,as_read,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,No RATE/DUR variable present.
+theophylline,as_read,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+theophylline,as_read,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+theophylline,as_read,CORE-OBS-005,Concentration Outlier Detection,High,flag,1,record,1,
+theophylline,as_read,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+theophylline,as_read,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+theophylline,as_read,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+theophylline,as_read,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+theophylline,as_read,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+theophylline,as_read,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,pass,0,value,0,
+theophylline,as_read,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+theophylline,as_read,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+theophylline,as_read,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+theophylline,as_read,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+theophylline,as_read,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+theophylline,as_read,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+theophylline,as_read,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+theophylline,as_read,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+theophylline,as_read,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+theophylline,as_read,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+theophylline,as_read,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+theophylline,as_read,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+theophylline,as_read,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+theophylline,pk_events,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+theophylline,pk_events,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+theophylline,pk_events,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+theophylline,pk_events,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+theophylline,pk_events,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+theophylline,pk_events,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+theophylline,pk_events,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+theophylline,pk_events,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+theophylline,pk_events,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+theophylline,pk_events,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+theophylline,pk_events,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+theophylline,pk_events,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+theophylline,pk_events,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+theophylline,pk_events,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+theophylline,pk_events,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+theophylline,pk_events,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+theophylline,pk_events,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+theophylline,pk_events,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+theophylline,pk_events,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,No RATE/DUR variable present.
+theophylline,pk_events,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+theophylline,pk_events,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+theophylline,pk_events,CORE-OBS-005,Concentration Outlier Detection,High,flag,1,record,1,
+theophylline,pk_events,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+theophylline,pk_events,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+theophylline,pk_events,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+theophylline,pk_events,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+theophylline,pk_events,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+theophylline,pk_events,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,pass,0,value,0,
+theophylline,pk_events,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+theophylline,pk_events,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+theophylline,pk_events,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+theophylline,pk_events,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+theophylline,pk_events,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+theophylline,pk_events,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+theophylline,pk_events,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+theophylline,pk_events,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+theophylline,pk_events,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+theophylline,pk_events,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+theophylline,pk_events,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+theophylline,pk_events,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+theophylline,pk_events,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+remifentanil,as_read,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,flag,1,variable,0,
+remifentanil,as_read,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+remifentanil,as_read,CORE-STRUCT-003,EVID Value Validity,Critical,skip,0,record,0,Skipped: required variable(s) absent (EVID).
+remifentanil,as_read,CORE-STRUCT-005,Duplicate Records,High,skip,0,record,0,Skipped: required variable(s) absent (EVID).
+remifentanil,as_read,CORE-STRUCT-006,Missingness by Event Type,Medium,skip,0,variable,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+remifentanil,as_read,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+remifentanil,as_read,CORE-TIME-002,Same-Time Event Pattern Review,Medium,skip,0,record,0,Skipped: required variable(s) absent (EVID).
+remifentanil,as_read,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+remifentanil,as_read,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+remifentanil,as_read,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,"Skipped: required variable(s) absent (EVID, TAD)."
+remifentanil,as_read,CORE-DOSE-001,Dose AMT Validity,Critical,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-DOSE-002,Dose Amount Distribution,High,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,skip,0,subject,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-OBS-001,MDV and DV Consistency,Critical,skip,0,record,0,Skipped: required variable(s) absent (EVID).
+remifentanil,as_read,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,skip,0,subject,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,"Skipped: required variable(s) absent (EVID, PLANAMT)."
+remifentanil,as_read,CORE-OBS-005,Concentration Outlier Detection,High,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-005).
+remifentanil,as_read,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,skip,0,subject,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,pass,0,value,0,
+remifentanil,as_read,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+remifentanil,as_read,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+remifentanil,as_read,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-COV-003,Possible Character Truncation,Medium,skip,0,variable,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+remifentanil,as_read,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,Skipped: required variable(s) absent (EVID).
+remifentanil,as_read,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: prerequisite check(s) not satisfied (CORE-OBS-001).
+remifentanil,as_read,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+remifentanil,as_read,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: prerequisite check(s) not satisfied (CORE-STRUCT-003).
+remifentanil,as_read,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+remifentanil,pk_events,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+remifentanil,pk_events,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+remifentanil,pk_events,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+remifentanil,pk_events,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+remifentanil,pk_events,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+remifentanil,pk_events,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+remifentanil,pk_events,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+remifentanil,pk_events,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+remifentanil,pk_events,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+remifentanil,pk_events,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+remifentanil,pk_events,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+remifentanil,pk_events,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+remifentanil,pk_events,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+remifentanil,pk_events,CORE-DOSE-002,Dose Amount Distribution,High,flag,1,record,1,
+remifentanil,pk_events,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+remifentanil,pk_events,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+remifentanil,pk_events,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+remifentanil,pk_events,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+remifentanil,pk_events,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,pass,0,record,0,
+remifentanil,pk_events,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+remifentanil,pk_events,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+remifentanil,pk_events,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+remifentanil,pk_events,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+remifentanil,pk_events,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+remifentanil,pk_events,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+remifentanil,pk_events,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+remifentanil,pk_events,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+remifentanil,pk_events,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,pass,0,value,0,
+remifentanil,pk_events,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+remifentanil,pk_events,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+remifentanil,pk_events,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+remifentanil,pk_events,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+remifentanil,pk_events,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+remifentanil,pk_events,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+remifentanil,pk_events,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+remifentanil,pk_events,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+remifentanil,pk_events,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+remifentanil,pk_events,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+remifentanil,pk_events,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+remifentanil,pk_events,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+remifentanil,pk_events,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+ceftolozane,as_read,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+ceftolozane,as_read,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+ceftolozane,as_read,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+ceftolozane,as_read,CORE-STRUCT-005,Duplicate Records,Medium,flag,22,record,8,
+ceftolozane,as_read,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+ceftolozane,as_read,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+ceftolozane,as_read,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+ceftolozane,as_read,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+ceftolozane,as_read,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+ceftolozane,as_read,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+ceftolozane,as_read,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+ceftolozane,as_read,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+ceftolozane,as_read,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+ceftolozane,as_read,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+ceftolozane,as_read,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+ceftolozane,as_read,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+ceftolozane,as_read,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+ceftolozane,as_read,CORE-DOSE-005,ADDL and II Basic Validity,High,pass,0,record,0,
+ceftolozane,as_read,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,pass,0,record,0,
+ceftolozane,as_read,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+ceftolozane,as_read,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+ceftolozane,as_read,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+ceftolozane,as_read,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+ceftolozane,as_read,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+ceftolozane,as_read,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+ceftolozane,as_read,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+ceftolozane,as_read,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+ceftolozane,as_read,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,flag,1,value,1,
+ceftolozane,as_read,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+ceftolozane,as_read,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+ceftolozane,as_read,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+ceftolozane,as_read,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+ceftolozane,as_read,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+ceftolozane,as_read,CORE-CMP-001,CMT Basic Consistency,Medium,pass,0,record,0,
+ceftolozane,as_read,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+ceftolozane,as_read,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+ceftolozane,as_read,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+ceftolozane,as_read,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+ceftolozane,as_read,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+ceftolozane,as_read,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+ceftolozane,as_read,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+ceftolozane,pk_events,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+ceftolozane,pk_events,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+ceftolozane,pk_events,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+ceftolozane,pk_events,CORE-STRUCT-005,Duplicate Records,Medium,flag,22,record,8,
+ceftolozane,pk_events,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+ceftolozane,pk_events,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+ceftolozane,pk_events,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+ceftolozane,pk_events,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+ceftolozane,pk_events,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+ceftolozane,pk_events,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+ceftolozane,pk_events,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+ceftolozane,pk_events,CORE-TIME-005,Time After Dose Reconciliation,Medium,skip,0,record,0,Skipped: required variable(s) absent (TAD).
+ceftolozane,pk_events,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+ceftolozane,pk_events,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+ceftolozane,pk_events,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+ceftolozane,pk_events,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+ceftolozane,pk_events,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+ceftolozane,pk_events,CORE-DOSE-005,ADDL and II Basic Validity,High,pass,0,record,0,
+ceftolozane,pk_events,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,pass,0,record,0,
+ceftolozane,pk_events,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+ceftolozane,pk_events,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+ceftolozane,pk_events,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+ceftolozane,pk_events,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+ceftolozane,pk_events,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+ceftolozane,pk_events,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+ceftolozane,pk_events,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+ceftolozane,pk_events,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,pass,0,subject,0,
+ceftolozane,pk_events,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,flag,1,value,1,
+ceftolozane,pk_events,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+ceftolozane,pk_events,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+ceftolozane,pk_events,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+ceftolozane,pk_events,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+ceftolozane,pk_events,CORE-COV-006,Time-Varying Covariate Change Review,Medium,skip,0,value,0,No time-varying covariates detected.
+ceftolozane,pk_events,CORE-CMP-001,CMT Basic Consistency,Medium,pass,0,record,0,
+ceftolozane,pk_events,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+ceftolozane,pk_events,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+ceftolozane,pk_events,CORE-OCC-001,Occasion and Period Internal Consistency,High,skip,0,record,0,No occasion/dose-number/period variable present.
+ceftolozane,pk_events,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+ceftolozane,pk_events,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+ceftolozane,pk_events,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+ceftolozane,pk_events,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+nimotuzumab,as_read,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+nimotuzumab,as_read,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+nimotuzumab,as_read,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+nimotuzumab,as_read,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+nimotuzumab,as_read,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+nimotuzumab,as_read,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+nimotuzumab,as_read,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+nimotuzumab,as_read,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+nimotuzumab,as_read,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+nimotuzumab,as_read,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+nimotuzumab,as_read,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+nimotuzumab,as_read,CORE-TIME-005,Time After Dose Reconciliation,Medium,flag,143,record,9,
+nimotuzumab,as_read,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+nimotuzumab,as_read,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+nimotuzumab,as_read,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+nimotuzumab,as_read,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+nimotuzumab,as_read,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+nimotuzumab,as_read,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+nimotuzumab,as_read,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,pass,0,record,0,
+nimotuzumab,as_read,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+nimotuzumab,as_read,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+nimotuzumab,as_read,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+nimotuzumab,as_read,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+nimotuzumab,as_read,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+nimotuzumab,as_read,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+nimotuzumab,as_read,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+nimotuzumab,as_read,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,flag,1,subject,1,
+nimotuzumab,as_read,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,pass,0,value,0,
+nimotuzumab,as_read,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+nimotuzumab,as_read,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+nimotuzumab,as_read,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+nimotuzumab,as_read,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+nimotuzumab,as_read,CORE-COV-006,Time-Varying Covariate Change Review,Medium,pass,0,value,0,
+nimotuzumab,as_read,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+nimotuzumab,as_read,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+nimotuzumab,as_read,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+nimotuzumab,as_read,CORE-OCC-001,Occasion and Period Internal Consistency,High,pass,0,record,0,
+nimotuzumab,as_read,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+nimotuzumab,as_read,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+nimotuzumab,as_read,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+nimotuzumab,as_read,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.
+nimotuzumab,pk_events,CORE-STRUCT-001,Core NONMEM Variable Presence,Critical,pass,0,variable,0,
+nimotuzumab,pk_events,CORE-STRUCT-002,Variable Type and Numeric Parsability,Critical,pass,0,value,0,
+nimotuzumab,pk_events,CORE-STRUCT-003,EVID Value Validity,Critical,pass,0,record,0,
+nimotuzumab,pk_events,CORE-STRUCT-005,Duplicate Records,High,pass,0,record,0,
+nimotuzumab,pk_events,CORE-STRUCT-006,Missingness by Event Type,Medium,pass,0,variable,0,
+nimotuzumab,pk_events,CORE-STRUCT-007,EVID=4 Uniqueness Within Subject and Period,High,skip,0,record,0,No EVID=4 reset-dose records present.
+nimotuzumab,pk_events,CORE-STRUCT-008,Subject Records Contiguous,Critical,pass,0,subject,0,
+nimotuzumab,pk_events,CORE-TIME-001,TIME Non-Decreasing Within Subject,Critical,pass,0,record,0,
+nimotuzumab,pk_events,CORE-TIME-002,Same-Time Event Pattern Review,Medium,pass,0,record,0,
+nimotuzumab,pk_events,CORE-TIME-003,Negative TIME Review,Medium,pass,0,record,0,
+nimotuzumab,pk_events,CORE-TIME-004,Actual vs Nominal Time Descriptive Difference,Medium,skip,0,record,0,No nominal time variable present.
+nimotuzumab,pk_events,CORE-TIME-005,Time After Dose Reconciliation,Medium,flag,143,record,9,
+nimotuzumab,pk_events,CORE-DOSE-001,Dose AMT Validity,Critical,pass,0,record,0,
+nimotuzumab,pk_events,CORE-DOSE-002,Dose Amount Distribution,High,pass,0,record,0,
+nimotuzumab,pk_events,CORE-DOSE-003,Subjects with Observations but No Dose,Critical,pass,0,subject,0,
+nimotuzumab,pk_events,CORE-OBS-001,MDV and DV Consistency,Critical,pass,0,record,0,
+nimotuzumab,pk_events,CORE-DOSE-004,Subjects with Dose but No Quantifiable Observation,Medium,pass,0,subject,0,
+nimotuzumab,pk_events,CORE-DOSE-005,ADDL and II Basic Validity,High,skip,0,record,0,No ADDL variable present.
+nimotuzumab,pk_events,CORE-DOSE-006,Infusion RATE and DUR Basic Validity,Critical,pass,0,record,0,
+nimotuzumab,pk_events,CORE-DOSE-007,SS Flag Basic Validity,High,skip,0,record,0,No SS variable present.
+nimotuzumab,pk_events,CORE-DOSE-008,Recorded vs Reference Dose,Medium,skip,0,record,0,Skipped: required variable(s) absent (PLANAMT).
+nimotuzumab,pk_events,CORE-OBS-005,Concentration Outlier Detection,High,pass,0,record,0,
+nimotuzumab,pk_events,CORE-OBS-007,Additional Concentration Review,Medium,skip,0,record,0,Use a positive review cutoff below the main cutoff.
+nimotuzumab,pk_events,CORE-OBS-004,Predose Concentration Descriptive Review,Medium,pass,0,record,0,
+nimotuzumab,pk_events,CORE-OBS-002,BLQ/CENS/LLOQ Internal Consistency,Critical,skip,0,record,0,No BLQ or censoring flag mapped; covered by MDV/DV checks.
+nimotuzumab,pk_events,CORE-OBS-003,BLQ in Middle of Profile,Medium,skip,0,record,0,No BLQ or censoring flag mapped.
+nimotuzumab,pk_events,CORE-OBS-006,Minimum Quantifiable PK Records Per Subject or Occasion,Medium,flag,1,subject,1,
+nimotuzumab,pk_events,CORE-COV-004,Continuous Covariate Outlier Detection,Medium,pass,0,value,0,
+nimotuzumab,pk_events,CORE-COV-001,Fixed Covariate Consistency Within Subject,High,pass,0,subject-covariate,0,
+nimotuzumab,pk_events,CORE-COV-005,Implausible Common Covariate Values,High,pass,0,value,0,
+nimotuzumab,pk_events,CORE-COV-002,Character-Numeric Mapping Consistency,High,skip,0,variable pair,0,No paired character/numeric covariates detected.
+nimotuzumab,pk_events,CORE-COV-003,Possible Character Truncation,Medium,pass,0,variable,0,
+nimotuzumab,pk_events,CORE-COV-006,Time-Varying Covariate Change Review,Medium,pass,0,value,0,
+nimotuzumab,pk_events,CORE-CMP-001,CMT Basic Consistency,Medium,skip,0,record,0,No CMT variable present.
+nimotuzumab,pk_events,CORE-CMP-002,DVID and Analyte Internal Consistency,High,skip,0,DVID,0,Skipped: required variable(s) absent (DVID).
+nimotuzumab,pk_events,CORE-CMP-003,Concentration Magnitude Review Across DVID,Medium,skip,0,DVID group,0,Skipped: required variable(s) absent (DVID).
+nimotuzumab,pk_events,CORE-OCC-001,Occasion and Period Internal Consistency,High,pass,0,record,0,
+nimotuzumab,pk_events,CORE-INT-001,Subject ID Uniqueness Across Studies,Critical,skip,0,ID,0,No STUDYID or USUBJID values present.
+nimotuzumab,pk_events,CORE-INT-002,Cross-Study Categorical Coding Consistency,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+nimotuzumab,pk_events,CORE-INT-003,Cross-Study Numeric Distribution Review,High,skip,0,variable,0,Skipped: required variable(s) absent (STUDYID).
+nimotuzumab,pk_events,CORE-MR-001,Exclusion Flag Internal Consistency,High,skip,0,record,0,No exclusion flag mapped.

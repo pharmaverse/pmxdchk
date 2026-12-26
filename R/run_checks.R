@@ -92,6 +92,19 @@ threshold_specs <- function() {
         "factor are flagged (CORE-CMP-003)."
       ),
       min = 1, step = 100, advanced = TRUE
+    ),
+    spec(
+      "tad_tolerance", 0.01, "TAD tolerance (TIME units)",
+      "Maximum absolute difference from elapsed time since the dose start.",
+      step = 0.01, advanced = TRUE
+    ),
+    spec(
+      "review_nmad", 0, "Additional concentration review (MAD)",
+      paste(
+        "0 disables extra review. Set a lower cutoff, for example 3, to",
+        "review concentrations up to the primary cutoff without repeats."
+      ),
+      step = 0.5, advanced = TRUE
     )
   )
 }
@@ -104,7 +117,10 @@ threshold_specs <- function() {
 #'
 #' @return A named list of thresholds:
 #'   `outlier_nmad`, the robust cutoff for concentration, dose, and
-#'   sampling-time outliers; `outlier_iqr_k`, the boxplot fence multiplier for
+#'   sampling-time outliers; `tad_tolerance`, the absolute tolerance for
+#'   supplied versus reconstructed TAD in TIME units; `review_nmad`,
+#'   the optional lower concentration review cutoff (0 disables it);
+#'   `outlier_iqr_k`, the boxplot fence multiplier for
 #'   covariate outliers; `min_quantifiable_n`, the minimum number of
 #'   quantifiable records per subject; `predose_cmax_frac`, the predose cutoff
 #'   as a fraction of Cmax; `outlier_min_n`, the smallest group in which
@@ -200,6 +216,15 @@ resolve_thresholds <- function(thresholds) {
 #'   and summaries are skipped.
 #' @param dataset Optional name of the dataset, shown in reports and exports.
 #'   By default the name of the object passed as `data`.
+#' @param pk_ytype Optional single `YTYPE` value for a mixed PK/PD table.
+#'   Keeps that observation type and all non-observation rows. With no
+#'   `EVID`, events can be derived only when positive amounts and observed
+#'   DVs are mutually exclusive and the opposite field is missing. A mixed
+#'   `YTYPE` table needs an explicit selection for that derivation.
+#' @param dv_scale Scale of observed DV: `"linear"` (unchanged), `"log"`
+#'   (natural log), or `"log10"`. Only uncensored observations with MDV 0
+#'   are back-transformed. Supply LLOQ on the linear scale. The original
+#'   data and original row numbers are retained.
 #' @param mapping Named character vector mapping canonical variable names to
 #'   the columns that hold them (`c(ID = "USUBJID", TIME = "TAFD")`). When
 #'   `NULL`, the mapping is guessed with [guess_mapping()], which keeps the
@@ -237,12 +262,16 @@ resolve_thresholds <- function(thresholds) {
 #' run_nmpk_checks(df)
 run_nmpk_checks <- function(data, mapping = NULL,
                             thresholds = default_thresholds(),
-                            dataset = NULL, covariates = NULL) {
+                            dataset = NULL, covariates = NULL,
+                            pk_ytype = NULL, dv_scale = "linear") {
   thresholds <- resolve_thresholds(thresholds)
   if (is.null(dataset) && is.name(substitute(data))) {
     dataset <- deparse(substitute(data))
   }
-  dataset <- prepare_dataset(data, mapping, dataset, covariates)
+  dataset <- prepare_dataset(
+    data, mapping, dataset, covariates,
+    pk_ytype = pk_ytype, dv_scale = dv_scale
+  )
   specs <- order_checks(check_registry())
   # Summaries describe the dataset; they run last and may read the results.
   is_summary <- vapply(specs, function(s) s$kind == "summary", logical(1))
@@ -395,7 +424,7 @@ finalize_result <- function(spec, partial, data = NULL) {
     title = spec$title,
     domain = spec$domain,
     kind = spec$kind,
-    severity = spec$severity,
+    severity = partial$severity %||% spec$severity,
     status = status,
     message = partial$message,
     n_flagged = partial$n_flagged %||% 0L,

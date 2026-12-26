@@ -147,6 +147,7 @@ study_concentrations <- function(data, thresholds) {
   since <- since_dose(data)
   nominal <- data[["NTIME"]] %||% rep(NA_real_, nrow(data))
   keep <- is_quantifiable(data) & data$DV > 0 & is.finite(since$time) &
+    is.finite(since$amount) &
     !is.na(data$STUDYID) & nzchar(trimws(data$STUDYID))
   if (!any(keep)) {
     return(NULL)

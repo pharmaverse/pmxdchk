@@ -18,7 +18,8 @@ local_records <- function(findings, check_id, scope, subject) {
   r <- results[[check_id]]
   data <- attr(findings, "dataset", exact = TRUE)$data
   target <- unique(r$flagged_records[[".rowid"]])
-  target <- intersect(target, seq_len(nrow(data)))
+  target <- match(target, data[[".rowid"]], nomatch = 0L)
+  target <- target[target > 0L]
   if (scope == "flagged") {
     if (!length(target)) stop("No flagged rows. Use summary scope.")
     candidates <- target
@@ -106,6 +107,9 @@ observed_branch <- function(findings, id) {
     )
     issue <- unique(d[["issue"]])
   } else if (id == "CORE-STRUCT-005") {
+    if (identical(unique(d[["review_priority"]]), "Medium")) {
+      return("auxiliary_grid_duplicates")
+    }
     labels <- c(
       "exact duplicate row" = "exact_duplicate_rows",
       "same key, different values" = "same_key_different_values"

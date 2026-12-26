@@ -1,0 +1,3 @@
+input,multi_analyte,cmp_002,cmp_003,reference_mismatches,first_mismatches,concentration_flags
+cmt_only,TRUE,skip,skip,0,0,0
+documented_ids,TRUE,pass,pass,0,0,0

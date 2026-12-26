@@ -1,5 +1,11 @@
 # pmxdchk.ai 0.0.0.9000
 
+* Run summaries order findings by the priority supplied by the core
+  evidence interface, including lower-priority auxiliary duplicate events.
+  Offline reviews have dedicated prompts for the three new checks.
+  Scoped evidence and Enhanced QC preserve row alignment after PK endpoint
+  selection. Rules using inferred event codes require manual review.
+
 * `extract_study_facts()` extracts cited PK sampling windows and IV
   durations locally or with a separately approved model. R validates
   evidence before proposing rules. Conflicts and missing tolerances

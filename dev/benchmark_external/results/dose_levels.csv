@@ -1,0 +1,5 @@
+dose_level,baseline_agreement,first_doses,detected,would_differ_from_dos
+50,30,3,0,3
+100,30,3,0,3
+200,30,3,0,3
+400,30,3,3,3

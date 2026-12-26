@@ -1,0 +1,5 @@
+corrected,assessed,original_flag_group_n,original_flag_subjects,original_flag_assessed,original_flag_retained,total_flags
+neither,179,5,3,TRUE,TRUE,1
+amount,179,5,3,TRUE,TRUE,1
+first,164,4,3,FALSE,FALSE,0
+both,164,4,3,FALSE,FALSE,0

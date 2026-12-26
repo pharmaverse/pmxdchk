@@ -2,6 +2,26 @@
 
 ## Checks
 
+* Dosing histories, predose comparisons and plots now respect a shared
+  `DRUGID` or multiple matching dose/sample compartments. Ambiguous
+  combinations are not normalized to an arbitrary simultaneous dose.
+  CORE-OBS-005 reports sample coverage, reference amounts and group sizes.
+* CORE-TIME-005 compares supplied `TAD` with elapsed time since the
+  applicable dose start. CORE-DOSE-008 compares paired positive `AMT` and
+  `PLANAMT` in the same units. CORE-OBS-007 offers an optional, separate
+  concentration review band (`review_nmad`). It is off by default and
+  does not change the primary outlier cutoff.
+* CORE-STRUCT-005 retains auxiliary duplicate events, with medium priority
+  for identical non-observation grid events apart from record numbers.
+  Duplicated samples, doses and conflicting records remain high priority.
+* The app and `run_nmpk_checks()` accept more PK aliases, explicit
+  `pk_ytype` selection and an optional `dv_scale` transformation. Separate
+  AMT and DV records can support EVID derivation. Missing source fields
+  remain flagged. Exports and report markers retain source row numbers.
+* The benchmark adds 18 synthetic review cases based on six external
+  datasets. Tests now check the dose reference, group sizes, reconstructed
+  TAD and review priority in addition to the affected records.
+
 * CORE-DOSE-003, CORE-DOSE-004 and CORE-OBS-006 keep subject IDs
   separate by study. A dose or sample in one study no longer covers a
   missing record in a different study with the same ID. Blank study

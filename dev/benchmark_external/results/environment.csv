@@ -1,0 +1,11 @@
+component,version
+R,4.5.2
+pmxdchk,2a2fac9c35f06e616626a7c3d826e815df138a6f
+engine_sha256,11dfa2a97dac9a69f93fc6e3cabaec8e1c703fa01cd437568757d8094b8ee399
+pkgload,1.5.0
+digest,0.6.39
+nlme,3.1.168
+readr,2.2.0
+tibble,3.3.1
+dplyr,1.2.0
+rlang,1.3.0
