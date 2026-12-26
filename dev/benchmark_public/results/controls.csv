@@ -1,0 +1,9 @@
+"mode","quiet","summary","doc_valid","doc_matches","doc_proposed"
+"stock",TRUE,TRUE,FALSE,0,0
+"clarified",TRUE,TRUE,TRUE,2,2
+"focused",TRUE,TRUE,TRUE,1,2
+"stock4",TRUE,TRUE,FALSE,0,0
+"clarified4",TRUE,TRUE,FALSE,0,0
+"focused4",TRUE,TRUE,FALSE,0,0
+"repeat14",TRUE,TRUE,TRUE,1,2
+"json",TRUE,TRUE,FALSE,0,0

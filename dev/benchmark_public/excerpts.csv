@@ -1,0 +1,85 @@
+case,id,page,lines,target,field,values,unit,scope
+P01,NCT04515641,26,1050,dose,AMT,60,mg,ISL day 1
+P02,NCT04995484,35,1403,dose,AMT,80,mg,Current MK-6482 administration
+P03,NCT04887064,6,200:201,dose,AMT,960,mg,Total sotorasib dose not tablet strength
+P04,NCT03943589,7,299,duration,DUR,30,minutes,Study drug infusion only
+P05,NCT06215521,32,1370:1371,washout,PERIOD,10,days,Between periods on a continuous clock
+P06,NCT04182880,14,688,sample_window,TIME,96;1;1/120;1;1,hours,Two PK times after administration
+P07,NCT03374241,18,711,eligibility,AGE,18;65,years,Inclusion age
+P08,NCT03301298,28,1236:1237,eligibility,AGE,18;55,years,Screening age
+P09,NCT03301298,28,1242,eligibility,BMI,18;32,kg/m2,Screening BMI
+P10,NCT03794323,38,1820,eligibility,AGE,18;50,years,Inclusion age
+P11,NCT03794323,38,1821,eligibility,BMI,18.5;29.9,kg/m2,Inclusion BMI
+P12,NCT06215521,9,288,eligibility,AGE,18;55,years,Screening age
+P13,NCT06215521,9,290,eligibility,BMI,18;32,kg/m2,Screening BMI
+P14,NCT04887064,23,864:865,eligibility,AGE,18;70,years,Screening age
+P15,NCT04887064,23,867,eligibility,BMI,18;38,kg/m2,Screening BMI
+P16,NCT04182880,5,208:209,eligibility,AGE,18;70,years,Consent age
+P17,NCT02990806,36,1415:1417,blq,DV,0,,SAP reporting value only not model-ready DV policy
+P18,NCT04091945,24,570:574,study_type,,IV,,Route only not time after stroke or count of doses
+P19,NCT04182880,42,1899:1900,sample_window,TIME,15;5;5/30;5;5/45;5;5,minutes,Three PK times on one minute clock
+P20,NCT03374241,18,712:714,eligibility,BMI,30;40,kg/m2,Inclusion BMI only not visit-based weight change
+N01,NCT01617967,13,523,hold,,,,One-sided age cannot use two inclusive finite bounds
+N02,NCT04182880,5,212,hold,,,,Strict open BMI limits are not inclusive
+N03,NCT03374241,18,715,hold,,,,Strict one-sided laboratory threshold
+N04,NCT03794323,22,1022:1023,hold,,,,Nonclinical assay limits
+N05,NCT04887064,15,485:487,hold,,,,Nonclinical doses
+N06,NCT04887064,16,526:529,hold,,,,Prior mass balance study
+N07,NCT06215521,21,865:870,hold,,,,Other study dose history
+N08,NCT04182880,36,1596:1598,hold,,,,Vial contents not patient dose
+N09,NCT01617967,20,826:827,hold,,,,Vital signs schedule not PK
+N10,NCT03374241,47,1895:1903,hold,,,,Blood pressure schedule not PK
+N11,NCT06215521,80,3500:3501,hold,,,,ECG schedule not PK
+N12,NCT04927312,22,1018:1021,hold,,,,Display-specific BLQ exception cannot be imposed on DV
+N13,NCT04927312,14,616:620,hold,,,,Renal threshold and dose adjustment require non-equality scope
+N14,NCT03301298,14,537,hold,,,,FE cohort field mapping not provided
+N15,NCT01617967,12,461:471,hold,,,,Infusion options with unbound cohort and approximate time
+N16,NCT06215521,9,303:305,hold,,,,Placebo match not active dose
+N17,NCT04515641,52,2480:2481,hold,,,,Predose ECG not PK
+N18,NCT04995484,28,1021:1023,hold,,,,Therapeutic background dose not trial administration
+N19,NCT03301298,21,880:881,hold,,,,Nonclinical equivalent dose
+N20,NCT03794323,8,345:347,hold,,,,Conditional washout subject to revision
+S01,E2E,Variables,1;126,variable,STUDYID,character;21,,ADPPK
+S02,E2E,Variables,1;131,variable,USUBJID,character;30,,ADPPK
+S03,E2E,Variables,1;146,variable,EVID,numeric,,ADPPK
+S04,E2E,Variables,1;147,variable,DVID,character;40,,ADPPK
+S05,E2E,Variables,1;149,variable,CMT,numeric,,ADPPK
+S06,E2E,Variables,1;150,variable,DV,numeric,,ADPPK
+S07,E2E,Variables,1;157,variable,AMT,numeric,,ADPPK
+S08,E2E,Variables,1;161,variable,SS,numeric,,ADPPK
+S09,E2E,Variables,1;4,variable,USUBJID,character;30,,ADPC
+S10,E2E,Variables,1;7,variable,AGE,numeric,,ADPC
+S11,E2E,Variables,1;10,variable,SEX,character;1,,ADPC
+S12,PILOT,Variables,1;143,variable,STUDYID,character;12,,ADSL
+S13,PILOT,Variables,1;144,variable,USUBJID,character;11,,ADSL
+S14,PILOT,Variables,1;158,variable,AGE,numeric,,ADSL
+S15,PILOT,Variables,1;164,variable,SEX,character;1,,ADSL
+S16,E2E,Datasets,1;2,key,,STUDYID;USUBJID;PARAMCD;AVISITN;AFRLT,,ADPC
+S17,E2E,Datasets,1;3,key,,STUDYID;USUBJID;PARAMCD;AVISITN;AFRLT,,ADPPK
+S18,PILOT,Datasets,1;5,key,,USUBJID,,ADSL
+S19,PILOT,Datasets,1;2,key,,USUBJID;PARAMCD;AVISIT;ADT,,ADADAS
+S20,PILOT,Datasets,1;3,key,,USUBJID;AETERM;ASTDT;AESEQ,,ADAE
+H01,NCT03318809,29,1440,dose,AMT,200,mg,Day 1 AMG 986
+H02,NCT03557658,36,1653:1654,dose,AMT,20,mg,Bexagliflozin not volume of water
+H03,NCT05386758,32,1327,dose,AMT,800,mg,MOV total not capsule strength
+H04,NCT06295796,14,492:493,dose,AMT,6,mg,MK-8527 total not individual capsules
+H05,NCT03318809,24,1195:1196,eligibility,AGE,18;65,years,Screening age
+H06,NCT03449446,63,3052:3053,eligibility,AGE,18;80,years,Screening age
+H07,NCT03557658,6,227,eligibility,AGE,18;75,years,Screening age
+H08,NCT05919823,19,704,eligibility,AGE,18;65,years,Screening age
+H09,NCT06295796,26,1007,eligibility,AGE,18;75,years,Screening age
+H10,NCT04505397,62,2393,eligibility,BMI,18;30,kg/m2,Screening BMI
+H11,NCT05919823,20,744,eligibility,BMI,18;40,kg/m2,Inclusion BMI
+H12,NCT06295796,26,1018,eligibility,BMI,18;40,kg/m2,Screening BMI
+X01,NCT03974022,48,1341,hold,,,,Lower age bound only
+X02,NCT03449446,64,3109,hold,,,,Lower BMI bound only
+X03,NCT03907969,78,3053:3055,hold,,,,Variable or optional washout
+X04,NCT03974022,63,2014:2017,hold,,,,Greater of time and multiples of half-life
+X05,NCT04978493,23,1078:1081,hold,,,,Previous study with several amounts
+X06,NCT04505397,50,1964:1965,hold,,,,Nonclinical dose history
+X07,NCT06295796,41,1754:1756,hold,,,,ECG windows not PK
+X08,NCT05386758,32,1291:1293,hold,,,,Mean matching rather than individual eligibility
+X09,NCT06295796,27,1080:1081,hold,,,,Mean matching requires comparator group
+X10,NCT05919823,29,1136:1143,hold,,,,Mixed time units and unbound visit scope
+X11,NCT03318809,36,1787:1790,hold,,,,Different day windows with no nominal samples
+X12,NCT03557658,6,228,hold,,,,Printed spaced unit cannot be accepted without normalization

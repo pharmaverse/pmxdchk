@@ -1,0 +1,24 @@
+case,id,page,lines,target,field,values,unit,tolerance,scope
+V01,NCT04995419,21,826;827;833;834;835,sample_window,TIME,24;4;4/48;4;4/72;4;4,hr,0,PK cohort only relative to Day 1 dose
+V02,NCT04995419,21,826;827;844;845;846;847,sample_window,TIME,24;4;4/48;4;4/72;4;4/168;4;4,hr,0,PK cohort only relative to Day 15 dose
+V03,NCT02471716,73,2398:2400,sample_window,TIME,15;5;5,minutes,0,Serum sample relative to end of infusion not vital signs
+V04,NCT04295759,30,1391;1392;1393;1397;1398;1399,sample_window,TIME,8;1;1/24;2;2/48;4;4,hours,0,Late PK draws relative to first dose only
+V05,NCT02526017,97,2622:2623,sample_window,TIME,15;5;5,minutes,0,Cabiralizumab postdose PK
+V06,NCT02526017,97,2616,duration,DUR,30,minutes,5,Cabiralizumab planned infusion
+V07,NCT03443830,34,1386:1389,duration,DUR,30,minutes,0,Nominal infusion without an explicit deviation
+V08,NCT02471716,49,1355:1356,duration,DUR,30,minute,5,Planned nominal infusion with explicit deviation
+W01,NCT04995419,21,826;827;831;832,hold,,,,0,Hour nominal and minute window
+W02,NCT02471716,72,2347:2353,hold,,,,0,Vital signs not the unlisted PK schedule
+W03,NCT02526017,97,2618:2621,hold,,,,0,Postinfusion vital signs only
+W04,NCT02526017,97,2624:2625,hold,,,,0,Hour nominal and minute window
+W05,NCT02898116,43,1986:1991,hold,,,,0,Conditional exception for interrupted infusion and vial time limits
+W06,NCT03837353,58,2359:2364,hold,,,,0,Conditional durations by tolerance and reaction
+W07,NCT01884311,24,1111:1118,hold,,,,0,Exceptional repeat only with sponsor approval and unchanged dose
+W08,NCT06356610,43,1675:1682,hold,,,,0,Banded windows without individual nominal times
+W09,NCT05891158,30,1303:1306,hold,,,,0,Mixed time scales in an intensive schedule
+W10,NCT06072170,37,1499:1506,hold,,,,0,Banded table with no scheduled times
+W11,NCT06093659,43,1687:1691,hold,,,,0,Banded timing and predose exception
+W12,NCT03575793,28,1343:1348,hold,,,,0,Ordered drugs with asymmetric windows and an interdrug interval
+W13,NCT04415073,35,1282:1283,hold,,,,0,Asymmetric IV tolerance is not representable
+W14,NCT04995419,40,1782:1785,hold,,,,0,Approximate and conditional on absence of infusion reactions
+W15,NCT04295759,30,1391:1396,hold,,,,0,Early PK draws in hours and offsets in minutes
