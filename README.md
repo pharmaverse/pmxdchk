@@ -9,7 +9,7 @@
 
 `pmxdchk` is an open-source R package (part of the [pharmaverse](https://pharmaverse.org/)) for checking the quality of NONMEM-style and ADPPK pharmacometric datasets before modeling. It provides:
 
-- **38 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies, and 4 summaries that describe the dataset. Each check states the rule it applies and what to do when it flags, and decides from the data whether it applies.
+- **41 data checks** covering dataset structure, time, dosing, observations, covariates, compartments, occasions, and pooled studies, and 4 summaries that describe the dataset. Each check states the rule it applies and what to do when it flags, and decides from the data whether it applies.
 - **A Shiny app** to load a dataset, look at it, work through the findings with the affected records and subject profiles next to each one, record a decision per finding, and export the results.
 - **A headless entry point**, `run_nmpk_checks()`, that runs the same checks from a script.
 
@@ -54,6 +54,22 @@ run_app()
 6. **Check library** — every check and its rule.
 
 When run on your machine with the default settings, checks and reports stay local.
+
+### Interpreting PK inputs
+
+* For mixed PK/PD tables, select the PK `YTYPE`. Without `EVID`, inference
+  requires separate positive dose amounts and observed concentrations with
+  the opposite field missing. Missing source columns are still flagged.
+* For combination therapy, map `DRUGID` on both doses and observations
+  when possible. Without it, check whether matching `CMT` values really
+  identify products. A single depot may feed several observed compartments.
+* Map `TAD` only for time since dose start in `TIME` units, and `PLANAMT`
+  only for a paired reference amount in `AMT` units. Discrepancies are
+  review prompts, not automatic corrections.
+* DV is unchanged by default. Select natural log or log10 only when the
+  scale is documented. The optional second concentration review cutoff
+  is disabled by default; setting `review_nmad = 3` in `thresholds` adds
+  medium-priority signals without changing the primary cutoff of 5.
 
 ### Optional review and study checks
 

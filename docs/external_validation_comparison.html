@@ -1,0 +1,439 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PK rule revalidation: before and after</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;color:#233338;background:#fff;font:16px/1.6 "Segoe UI",Arial,sans-serif}
+header {display:flex;align-items:center;gap:20px;padding:15px max(5%,(100% - 1170px)/2);border-bottom:1px solid #d4e3e2}
+header a {font-size:21px;font-weight:750;color:#153941;text-decoration:none}
+header span {color:#466569;font-size:14px}
+main {display:grid;grid-template-columns:202px minmax(0,860px);gap:58px;margin:35px auto 90px;max-width:1170px;width:90%}
+nav {align-self:start;position:sticky;top:22px;border-left:2px solid #cee4e1;margin-top:12px}
+nav a {display:block;font-size:14px;color:#39565d;padding:7px 8px 7px 16px;text-decoration:none}
+nav a:hover,nav a:focus {color:#005e59;background:#ecf7f5}
+article {min-width:0}
+a {color:#006965;text-underline-offset:3px}
+h1,h2,h3 {line-height:1.19;color:#12383b;break-after:avoid}
+h1 {margin:6px 0 14px;font-size:37px}
+h1+p {font-size:14px;color:#48696d;margin-bottom:26px}
+h1+p+p {font-size:21px;line-height:1.5;font-weight:500;color:#153537}
+h2 {margin:42px 0 13px;border-top:1px solid #bcd5d4;padding-top:26px;font-size:25px;scroll-margin-top:8px}
+h3 {margin:22px 0 10px;font-size:20px}
+p {margin:12px 0 18px}
+li {margin-bottom:10px}
+code {font:0.93em ui-monospace,Consolas,monospace;color:#703628}
+.table-wrap {overflow-x:auto;margin:20px 0}
+table {width:100%;border-collapse:collapse;font-size:14px;line-height:1.42;font-variant-numeric:tabular-nums}
+td,th {padding:9px 10px;vertical-align:top;border-bottom:1px solid #dfe8e8}
+th {background:#ecf4f2;color:#173e40;font-weight:650}
+td[align=right] {white-space:nowrap}
+td:first-child {color:#244548;font-weight:500}
+tr {break-inside:avoid}
+figure {margin:24px 0;break-inside:avoid}
+figcaption {font-size:19px;font-weight:650;color:#153e40}
+.key {display:flex;gap:18px;margin:8px 0 15px;font-size:14px}
+.key span:before {content:"";display:inline-block;width:12px;height:12px;background:#127d75;margin-right:5px}
+.key span+span:before,.dv_x100 i {background:#b85725}
+.pair {display:grid;grid-template-columns:190px 1fr;align-items:center;margin-bottom:12px;font-size:14px}
+.pair b {font-weight:550}
+.bar {display:flex;align-items:center;gap:10px}
+.rail {display:block;background:#edf1f2;flex:auto}
+.rail i {display:block;height:10px}
+.dv_x10 i {background:#127d75}
+.value {width:49px;text-align:right;font-variant-numeric:tabular-nums}
+.sr {position:absolute;clip-path:inset(100%);overflow:hidden;width:1px;height:1px}
+small {color:#52676c}
+@media(max-width:1024px) {
+  main {display:block;max-width:850px;margin-top:20px}
+  nav {position:static;display:flex;flex-wrap:wrap;gap:5px 14px;border:0;margin:0 0 30px}
+  nav a {padding:3px 0;border-bottom:1px solid #c2d9d6}
+}
+@media screen and (max-width:620px) {
+  h1 {font-size:29px}
+  h2 {font-size:23px}
+  h1+p+p {font-size:18px}
+  body {font-size:15px}
+  header {gap:12px}
+  header span {font-size:12px}
+  td,th {padding:7px}
+  .pair {display:block}
+  .key {font-size:13px;gap:10px}
+  .table-wrap {max-width:100%}
+  table {font-size:13px}
+  table:has(th:nth-child(4)) {min-width:510px}
+  table:has(th:nth-child(6)) {min-width:675px}
+  table:has(th:nth-child(4)) :is(td,th):first-child {
+    position:sticky;left:0;min-width:96px;max-width:124px;
+    background:#f3f8f7;box-shadow:1px 0 0 #d0dfde;
+  }
+  table:not(:has(th:nth-child(4))) td {overflow-wrap:anywhere}
+  table:not(:has(th:nth-child(4))) th {overflow-wrap:anywhere}
+}
+@media print {
+  @page {size:A4;margin:17mm}
+  body {font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  header,nav {display:none}
+  main {display:block;width:100%;margin:0}
+  h1 {font-size:21pt}
+  h1+p+p {font-size:13pt}
+  h2 {font-size:16pt;margin:18px 0 8px;padding-top:10px}
+  h3 {font-size:13pt}
+  p {margin:6pt 0}
+  .table-wrap {overflow:visible;margin:12px 0}
+  th,td {font-size:9pt;padding:5px 6px}
+  tr,figure,li {break-inside:avoid}
+  .pair {margin-bottom:4px;font-size:9pt}
+  nav+article>p:last-child {display:none}
+}
+</style></head>
+<body><header><a href="#top">pmxdchk</a><span>External validation / Rule engine</span></header>
+<main id="top"><nav aria-label="Report sections">
+<a href="#main-results">Main results</a> <a href="#import-and-coverage">Import and coverage</a> <a href="#dose-and-timing">Dose and timing</a> <a href="#concentration-stress">Concentration stress</a> <a href="#review-workload">Review workload</a> <a href="#regression-safeguards">Regression safeguards</a>
+</nav><article>
+<h1>PK rule revalidation: before and after</h1>
+<p><strong>26 December 2026 | Six public studies | <a href="https://github.com/pharmaverse/pmxdchk/commit/2a2fac9c35f06e616626a7c3d826e815df138a6f">Frozen baseline 2a2fac9</a> | <a href="../dev/benchmark_external/comparison/environment.csv">Engine fingerprints</a></strong></p>
+<p>The revised rules matched the correct dose for all 191 combination-therapy samples and identified all 143 discrepancies in supplied time after dose. The 11 consistency challenges retained all 2,002 hits. Detecting smaller concentration errors still depends heavily on the chosen review threshold.</p>
+<p>This is a paired rerun on the studies that informed the changes, not a new holdout or a measure of clinical accuracy. No AI model, protocol, source ADaM/SDTM or external data specification was used. An independent calculation can establish a discrepancy between two fields, not which field is wrong.</p>
+<h2 id="main-results">Main results</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Endpoint</th>
+<th align="right">Frozen</th>
+<th align="right">Revised default</th>
+<th align="left">With extra input or review</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Original 38 checks completed on as-read files</td>
+<td align="right">82 / 228</td>
+<td align="right">116 / 228</td>
+<td align="left">130 / 228 after selecting PK YTYPE</td>
+</tr>
+<tr>
+<td align="left">Incorrect dose amount references, original order</td>
+<td align="right">101 / 191</td>
+<td align="right">0 / 191</td>
+<td align="left">No manual split needed here</td>
+</tr>
+<tr>
+<td align="left">Incorrect first-dose indicators</td>
+<td align="right">53 / 191</td>
+<td align="right">0 / 191</td>
+<td align="left">No manual split needed here</td>
+</tr>
+<tr>
+<td align="left">TAD differences retrieved, tolerance 0.01</td>
+<td align="right">No dedicated rule</td>
+<td align="right">143 / 143</td>
+<td align="left">Review the clock convention</td>
+</tr>
+<tr>
+<td align="left">Consistency faults detected</td>
+<td align="right">2,002 / 2,002</td>
+<td align="right">2,002 / 2,002</td>
+<td align="left">No change</td>
+</tr>
+<tr>
+<td align="left">First dose multiplied by 100</td>
+<td align="right">201 / 210</td>
+<td align="right">201 / 210</td>
+<td align="left">210 / 210 with paired amount in one study</td>
+</tr>
+<tr>
+<td align="left">DV multiplied by 10, same sample set</td>
+<td align="right">634 / 2,793</td>
+<td align="right">635 / 2,793</td>
+<td align="left">1,930 / 2,793 with secondary review</td>
+</tr>
+</tbody>
+</table></div>
+<p>The revised catalogue has <strong>41 checks and four summaries</strong>. The three additions are CORE-TIME-005, CORE-DOSE-008 and CORE-OBS-007. Summaries are never in the denominators. A completed check means pass or flag; it does not imply that all records were assessed.</p>
+<h2 id="import-and-coverage">Import and coverage</h2>
+<p>All six <a href="../dev/benchmark_external/sources.csv">input files</a> passed the original checksums. The adapters and primary error injections were held fixed. The reference was loaded from a temporary Git archive and all 16 original result tables were independently reproduced, excluding environment metadata. No patient rows are included in the exported tables.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Study</th>
+<th align="right">PK subjects</th>
+<th align="right">As read, old</th>
+<th align="right">As read, new</th>
+<th align="right">PK selected, new</th>
+<th align="right">Mapped flags, old to new</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Tobramycin</td>
+<td align="right">97</td>
+<td align="right">14</td>
+<td align="right">21</td>
+<td align="right">21</td>
+<td align="right">2 to 2</td>
+</tr>
+<tr>
+<td align="left">Veralipride</td>
+<td align="right">12</td>
+<td align="right">5</td>
+<td align="right">18</td>
+<td align="right">18</td>
+<td align="right">1 to 1</td>
+</tr>
+<tr>
+<td align="left">Theophylline</td>
+<td align="right">12</td>
+<td align="right">8</td>
+<td align="right">21</td>
+<td align="right">21</td>
+<td align="right">1 to 1</td>
+</tr>
+<tr>
+<td align="left">Remifentanil</td>
+<td align="right">65</td>
+<td align="right">8</td>
+<td align="right">8</td>
+<td align="right">22</td>
+<td align="right">1 to 1</td>
+</tr>
+<tr>
+<td align="left">Ceftolozane + tazobactam</td>
+<td align="right">13</td>
+<td align="right">24</td>
+<td align="right">24</td>
+<td align="right">24</td>
+<td align="right">3 to 2</td>
+</tr>
+<tr>
+<td align="left">Nimotuzumab</td>
+<td align="right">12</td>
+<td align="right">23</td>
+<td align="right">25</td>
+<td align="right">25</td>
+<td align="right">1 to 2</td>
+</tr>
+<tr>
+<td align="left"><strong>Total</strong></td>
+<td align="right"><strong>211</strong></td>
+<td align="right"><strong>82</strong></td>
+<td align="right"><strong>117</strong></td>
+<td align="right"><strong>131</strong></td>
+<td align="right"><strong>9 to 9</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The as-read columns use each version's own catalogue (38 vs 41). Of the 35 additional completions, 34 are existing checks and one is the new TAD rule. Selecting <code>pk_ytype = 1</code> for remifentanil removes 3,989 non-PK observations. It is <strong>not</strong> an automatic inference. After that choice the six core columns matched the curated PK tables in all six studies. Missing source fields are still flagged when events or MDV can be derived.</p>
+<p>On identical mapped PK inputs (8,250 rows, 3,125 observations), the original run had 121 passes, nine flags and 98 skips; the candidate had 122 passes, nine flags and 115 skips, with zero errors. <strong>227 of 228</strong> shared study/check combinations retained their status, count and linked rows or subjects. This comparison does not include priority. The new TAD rule adds one alert while a prior concentration alert loses eligibility. The total study-specific subjects linked to at least one flag rose from 18 to 25. The new catalogue ran 27 of 41 checks at least once on these unmodified PK tables.</p>
+<h2 id="dose-and-timing">Dose and timing</h2>
+<p><strong>Combination therapy.</strong> The <a href="https://github.com/pokunska/ceftolozane-tazobactam/blob/bff0e631874dc5d9281741f20825a0f8ca5521af/data/derived/lookup.yml">study dictionary</a> links the two products to compartments 1 and 3. Fourteen unequal simultaneous dose pairs were compared with an independently expanded ADDL/II schedule. Each row order is a separate check on the same 191 observations.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Mismatches</th>
+<th align="right">Original order, old</th>
+<th align="right">Reversed, old</th>
+<th align="right">Original order, new</th>
+<th align="right">Reversed, new</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Reference amount</td>
+<td align="right">101</td>
+<td align="right">90</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="left">First vs later dose</td>
+<td align="right">53</td>
+<td align="right">53</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="left">Time since dose</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>The previous concentration alert belonged to five records from three subjects. The corrected first-dose grouping leaves four records from three subjects, below the minimum of five. <strong>It was not assessed, not cleared.</strong> Across both products, eligible records fell from 179 to 164 of 191. The candidate matched separate drug runs. Use a shared <code>DRUGID</code> for documented product links, especially when dosing and measured compartments differ. A single depot can serve several measured compartments. A CMT-based design signal does not supply missing DVIDs or prove product identity.</p>
+<p>All <strong>22 auxiliary event records</strong> (11 pairs, eight subjects) remained flagged. They differ only by <code>NUM</code> and have EVID 2 and MDV 1. Their priority changed from High to Medium. Duplicate doses, observations, conflicting values and compartment switches are not covered by this downgrade. No row was deleted.</p>
+<p><strong>Nimotuzumab.</strong> One documented event per subject and occasion provided a separate reference for dose start. Of 321 observations, 143 differed by more than 0.01 hour across nine subjects and 72 subject-occasions. Of those, 126 differed by over 24 hours. The candidate matched the exact 143 rows with no extras. Replacing supplied TAD by elapsed time in a diagnostic copy changed only CORE-TIME-005. Confirm time origin, units, predose order, infusion start vs end and actual vs nominal time. This is a consistency check, not a protocol window.</p>
+<p><strong>Optional paired amount.</strong> In this file, <code>DOS</code> equaled <code>AMT</code> on all 120 original doses. With <code>mapping = c(PLANAMT = &quot;DOS&quot;)</code> there were no reference discrepancies at baseline. On the same 12 altered first doses, CORE-DOSE-002 detected 3 and CORE-DOSE-008 detected 12. Counting their union here and retaining 198/198 hits elsewhere yields 210/210. This relies on the reference staying unchanged. It does not demonstrate that <code>DOS</code> is a planned dose or that an intentional reduction is wrong.</p>
+<h2 id="concentration-stress">Concentration stress</h2>
+<p>The first positive observation per subject was perturbed in a full-engine run. Five studies had interpretable linear scales. The same 199 subjects contributed to each row. Nimotuzumab was excluded from these concentration conclusions: assuming a natural-log transformation changes the high outlier count from zero to two, but the scale is not independently established. The package never guesses it.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">First sample</th>
+<th align="right">Frozen</th>
+<th align="right">Revised default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">DV x10</td>
+<td align="right">32 / 199</td>
+<td align="right">35 / 199</td>
+</tr>
+<tr>
+<td align="left">DV x100</td>
+<td align="right">176 / 199</td>
+<td align="right">174 / 199</td>
+</tr>
+<tr>
+<td align="left">DV /100</td>
+<td align="right">168 / 199</td>
+<td align="right">167 / 199</td>
+</tr>
+</tbody>
+</table></div>
+<p>For the exploratory <strong>all-sample</strong> comparison, each positive DV was changed individually and the actual rule rerun at the altered row. Of 2,804 positive samples, the default-only comparison excludes three pre-existing positives in either version, leaving 2,801. Including the optional tier excludes the union of 11 pre-existing flags, leaving <strong>2,793 identical targets</strong>. Insufficient groups remain in the denominator as non-detections. These analyses overlap the first-sample run.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Same 2,793 targets</th>
+<th align="right">Frozen high</th>
+<th align="right">Revised high</th>
+<th align="right">Additional medium</th>
+<th align="right">Revised combined</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">DV x10</td>
+<td align="right">634 (22.7%)</td>
+<td align="right">635 (22.7%)</td>
+<td align="right">1,295</td>
+<td align="right">1,930 (69.1%)</td>
+</tr>
+<tr>
+<td align="left">DV x100</td>
+<td align="right">2,409 (86.3%)</td>
+<td align="right">2,400 (85.9%)</td>
+<td align="right">344</td>
+<td align="right">2,744 (98.2%)</td>
+</tr>
+<tr>
+<td align="left">DV /100</td>
+<td align="right">2,413 (86.4%)</td>
+<td align="right">2,407 (86.2%)</td>
+<td align="right">342</td>
+<td align="right">2,749 (98.4%)</td>
+</tr>
+</tbody>
+</table></div>
+<p>On the 2,801 default-only targets, the corresponding hit counts were 635 to 636, 2,413 to 2,403 and 2,421 to 2,415. The four single-product studies did not change. Correcting combination histories reduced coverage. On the three-way comparison set, 2,773 targets were assessable before and 2,759 after. The combined tier gained 1,298, 344 and 342 hits and lost 2, 9 and 6 respectively. Every lost hit was in a group now below five records.</p>
+<h2 id="review-workload">Review workload</h2>
+<p><code>thresholds = list(review_nmad = 3)</code> activates a separate medium band above 3 and up to 5 robust deviations. It does not lower the primary cutoff for concentration, dose or sampling checks. It is disabled by default. The improvement in combined detection comes primarily from this lower threshold, <strong>not</strong> a more accurate default classifier. The earlier exploratory 3-MAD run already detected 1,932 of 2,793 tenfold changes.</p>
+<figure><figcaption>Tenfold concentration changes by study</figcaption><div class="key"><span>New default</span><span>With secondary review</span></div><div class="pair"><b>Tobramycin</b><div><div class="bar dv_x10"><span class="rail"><i style="width:17.08%"></i></span><span class="value"><span class="sr">New default </span>17.1%</span></div><div class="bar dv_x100"><span class="rail"><i style="width:56.83%"></i></span><span class="value"><span class="sr">With secondary review </span>56.8%</span></div></div></div>
+<div class="pair"><b>Veralipride</b><div><div class="bar dv_x10"><span class="rail"><i style="width:56.98%"></i></span><span class="value"><span class="sr">New default </span>57.0%</span></div><div class="bar dv_x100"><span class="rail"><i style="width:84.88%"></i></span><span class="value"><span class="sr">With secondary review </span>84.9%</span></div></div></div>
+<div class="pair"><b>Theophylline</b><div><div class="bar dv_x10"><span class="rail"><i style="width:82.20%"></i></span><span class="value"><span class="sr">New default </span>82.2%</span></div><div class="bar dv_x100"><span class="rail"><i style="width:89.83%"></i></span><span class="value"><span class="sr">With secondary review </span>89.8%</span></div></div></div>
+<div class="pair"><b>Remifentanil</b><div><div class="bar dv_x10"><span class="rail"><i style="width:18.12%"></i></span><span class="value"><span class="sr">New default </span>18.1%</span></div><div class="bar dv_x100"><span class="rail"><i style="width:68.72%"></i></span><span class="value"><span class="sr">With secondary review </span>68.7%</span></div></div></div>
+<div class="pair"><b>Ceftolozane + tazobactam</b><div><div class="bar dv_x10"><span class="rail"><i style="width:12.70%"></i></span><span class="value"><span class="sr">New default </span>12.7%</span></div><div class="bar dv_x100"><span class="rail"><i style="width:66.67%"></i></span><span class="value"><span class="sr">With secondary review </span>66.7%</span></div></div></div><small>One observation changed per trial. Both modes use the same rows, including groups below the minimum size. The optional tier is off by default.</small></figure><div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">DV x10 by study</th>
+<th align="right">Targets</th>
+<th align="right">Frozen high</th>
+<th align="right">Revised high</th>
+<th align="right">Revised combined</th>
+<th align="right">Extra baseline rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Tobramycin</td>
+<td align="right">322</td>
+<td align="right">55</td>
+<td align="right">55</td>
+<td align="right">183</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="left">Veralipride</td>
+<td align="right">172</td>
+<td align="right">98</td>
+<td align="right">98</td>
+<td align="right">146</td>
+<td align="right">6</td>
+</tr>
+<tr>
+<td align="left">Theophylline</td>
+<td align="right">118</td>
+<td align="right">97</td>
+<td align="right">97</td>
+<td align="right">106</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="left">Remifentanil</td>
+<td align="right">1,992</td>
+<td align="right">361</td>
+<td align="right">361</td>
+<td align="right">1,369</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="left">Ceftolozane + tazobactam</td>
+<td align="right">189</td>
+<td align="right">23</td>
+<td align="right">24</td>
+<td align="right">126</td>
+<td align="right">1</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the five unmodified datasets, the new high tier flagged two concentrations and the optional band added eight distinct observations. The old high tier flagged three. These are <strong>review counts, not false positives</strong>. The dense remifentanil study contributes 71% of paired samples. Giving each of the 199 subjects equal weight, the x10 proportions were 23.7%, 23.7% and 67.0% respectively. Performance differs substantially by study. A within-study rule cannot detect a whole file scaled by a constant without external information.</p>
+<h3>A lower-workload option</h3>
+<p>The following post hoc comparison uses the same 2,793 targets and holds the primary cutoff at 5. Workload is measured on the unaltered records in the five studies, not on injected trials. Newly linked subjects were not flagged by <strong>any</strong> default check before adding the medium band.</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th align="left">Secondary cutoff</th>
+<th align="right">x10 hits</th>
+<th align="right">x100 hits</th>
+<th align="right">/100 hits</th>
+<th align="right">Extra rows</th>
+<th align="right">Newly linked subjects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Off (default)</td>
+<td align="right">635 (22.7%)</td>
+<td align="right">2,400 (85.9%)</td>
+<td align="right">2,407 (86.2%)</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="left">4 MAD</td>
+<td align="right">1,236 (44.3%)</td>
+<td align="right">2,662 (95.3%)</td>
+<td align="right">2,656 (95.1%)</td>
+<td align="right">2</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="left">3 MAD</td>
+<td align="right">1,930 (69.1%)</td>
+<td align="right">2,744 (98.2%)</td>
+<td align="right">2,749 (98.4%)</td>
+<td align="right">8</td>
+<td align="right">4</td>
+</tr>
+</tbody>
+</table></div>
+<p>At 4 MAD both extra records belonged to one person. At 3 MAD the eight records belonged to five people, one already flagged elsewhere. Thus the number of subjects with any finding in these five cohorts was 16 by default, 17 at 4 MAD and 20 at 3 MAD. The <a href="../dev/benchmark_external/comparison/review_tradeoffs.csv">workload export</a> repeats unmodified counts by challenge; count each study once. Consider 4 for a limited exploratory review or 3 for a wider search. Neither threshold is a validated operating point.</p>
+<h2 id="regression-safeguards">Regression safeguards</h2>
+<p>The six studies contributed 2,845 full-engine trials across 15 scenarios, including the engineering-only nimotuzumab concentration runs. One already-flagged dose was excluded. No target skipped, no rule errored and the unchanged consistency scenarios retained 2,002/2,002 hits. All 14 controls preserved status, counts and linked evidence for 308 initially completed checks. These include recoding identifiers, uniform concentration scaling, unit conversion and reversing simultaneous dose pairs.</p>
+<p>The <a href="../dev/benchmark_external/compatibility.R">compatibility replay</a> compared all 38 original checks on 97 historical constructed cases, two real examples and two built-in datasets. All <strong>3,838</strong> shared results retained their status, severity, unit, count, affected rows, subject IDs and summary targets. This does not imply identical wording or intermediate calculations. For instance, two simultaneous routes with one matching measured endpoint and no scheduled repeats have a shared time origin but no unique denominator. The revised engine can compare raw concentrations in this case without normalizing to the last row.</p>
+<p>The <a href="benchmark_plan.md">review suite</a> adds 18 synthetic cases, for 115 constructed cases covering all 41 checks, plus two separate real-data examples. It verifies row sets, group sizes, reference amounts, dose-normalized values, expected time, priorities and intentional skips. Natural findings still need independent adjudication. New studies with censoring, reset events, several products, sparse sampling and integrated IDs are needed before retuning defaults.</p>
+<p><a href="external_validation.html">Original report</a> / <a href="../dev/benchmark_external/README.md">Reproduction</a> / <a href="../dev/benchmark_external/comparison/common_checks.csv">Common checks</a> / <a href="../dev/benchmark_external/comparison/challenges.csv">Primary trials</a> / <a href="../dev/benchmark_external/comparison/paired_samples.csv">Paired samples</a> / <a href="../dev/benchmark_external/comparison/targeted_probes.csv">Targeted probes</a></p>
+
+</article></main></body></html>

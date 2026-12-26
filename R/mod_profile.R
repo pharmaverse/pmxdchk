@@ -279,7 +279,10 @@ mod_profile_server <- function(id, data_r, results_r,
     output$events <- DT::renderDT({
       sub <- current()
       cols <- intersect(
-        c(".rowid", review_columns()[1:9], "VISIT", "flagged_by"),
+        c(
+          ".rowid", review_columns()[1:9], "VISIT", "DRUGID", "TAD",
+          "PLANAMT", "YTYPE", "flagged_by"
+        ),
         names(sub)
       )
       events <- signif_doubles(sub[, cols, drop = FALSE])

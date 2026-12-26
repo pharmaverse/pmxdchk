@@ -1,0 +1,2 @@
+observations,same_occasion_dose,gap_over_0_01h,gap_over_24h,affected_subjects,affected_occasions,doses_with_nonzero_tad,internal_timing_mismatches,checks_changed
+321,321,143,126,9,72,8,0,0

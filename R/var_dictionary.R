@@ -12,13 +12,17 @@ nmpk_var_dictionary <- function() {
     ID      = c("ID", "NMID", "USUBJIDN", "SUBJIDN", "USUBJID", "SUBJID"),
     USUBJID = c("USUBJID"),
     TIME    = c("TIME", "AFRLT", "TAFD", "APRLT", "RELTIME"),
+    TAD     = c("TAD"),
     NTIME   = c("NTIME", "NFRLT", "NPRLT", "TADNOM"),
     VISIT   = c("VISIT", "AVISIT", "VISITNUM"),
     EVID    = c("EVID"),
     MDV     = c("MDV"),
-    DV      = c("DV", "DVOR", "AVAL"),
-    AMT     = c("AMT", "DOSEA"),
+    DV      = c("DV", "DVOR", "AVAL", "CONC", "CP"),
+    AMT     = c("AMT", "DOSEA", "DOSE"),
+    YTYPE   = c("YTYPE"),
     CMT     = c("CMT"),
+    DRUGID  = c("DRUGID"),
+    PLANAMT = c("PLANAMT"),
     RATE    = c("RATE"),
     DUR     = c("DUR"),
     II      = c("II"),
@@ -31,7 +35,9 @@ nmpk_var_dictionary <- function() {
     STUDYID = c("STUDYID", "STUDYIDN"),
     ROUTE   = c("ROUTE", "ROUTEN"),
     AGE     = c("AGE"),
-    WT      = c("WT", "WTBL", "WEIGHT", "BW"),
+    WT      = c("WT", "WTBL", "WEIGHT", "BW", "WGT"),
+    HT      = c("HT", "HGT"),
+    CRCL    = c("CRCL", "CLCR"),
     BMI     = c("BMI", "BMIBL"),
     SEX     = c("SEX", "SEXN"),
     RACE    = c("RACE", "RACEN"),
@@ -56,13 +62,17 @@ nmpk_var_labels <- function() {
     ID      = "Numeric subject identifier used by NONMEM",
     USUBJID = "Unique subject identifier (source)",
     TIME    = "Actual time after first dose",
+    TAD     = "Time since dose start (same units as TIME)",
     NTIME   = "Nominal (planned) time",
     VISIT   = "Visit",
     EVID    = "Event type (0 obs, 1 dose, 2 other, 3 reset, 4 reset+dose)",
     MDV     = "Missing dependent variable flag",
     DV      = "Dependent variable (observed concentration)",
     AMT     = "Dose amount",
+    YTYPE   = "Observation type for mixed PK/PD inputs",
     CMT     = "Compartment number",
+    DRUGID  = "Product key shared by dose and observation",
+    PLANAMT = "Reference dose amount (same units as AMT)",
     RATE    = "Infusion rate",
     DUR     = "Infusion duration",
     II      = "Interdose interval",
@@ -76,6 +86,8 @@ nmpk_var_labels <- function() {
     ROUTE   = "Route of administration",
     AGE     = "Age",
     WT      = "Body weight",
+    HT      = "Height",
+    CRCL    = "Creatinine clearance",
     BMI     = "Body mass index",
     SEX     = "Sex",
     RACE    = "Race",
@@ -109,6 +121,9 @@ nmpk_var_labels <- function() {
 guess_mapping <- function(columns) {
   dict <- nmpk_var_dictionary()
   lower <- tolower(sub("^#", "", columns))
+  if (all(c("id", "time", "amt", "y") %in% lower)) {
+    dict$DV <- c(dict$DV, "Y")
+  }
   out <- character()
   for (canon in names(dict)) {
     for (alias in dict[[canon]]) {

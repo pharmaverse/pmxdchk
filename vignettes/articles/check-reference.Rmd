@@ -14,8 +14,10 @@ runs (`r sum(catalogue$kind == "check")` checks and
 never flag), with the rule it applies and what to do when it flags. This page is built from `check_catalogue()`, so it states the rules
 the package actually applies.
 
-Every check runs on every dataset and is skipped when the variables it needs
-are absent or carry no value. Cutoffs named in the rules can be changed; the
+Checks are skipped when required variables or comparisons are unavailable.
+The additional concentration review band is off by default. Severity is
+the catalogue default: CORE-STRUCT-005 uses medium priority if all
+collisions are eligible auxiliary events. Cutoffs can be changed; the
 defaults are:
 
 ```{r}

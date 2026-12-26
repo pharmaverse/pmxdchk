@@ -262,6 +262,13 @@ export_run_info <- function(findings) {
     "checks failed" = counts$failed,
     "summaries failed" = counts$summary_errors,
     "checks to review" = sum(findings$status %in% c("flag", "error")),
+    if ("EVID" %in% dataset$derived) {
+      c("derived: EVID" = "From mutually exclusive AMT and DV rows")
+    },
+    if (!is.null(dataset$pk_ytype)) {
+      c("PK YTYPE" = as.character(dataset$pk_ytype))
+    },
+    if (!is.null(dataset$dv_scale)) c("input DV scale" = dataset$dv_scale),
     if ("MDV" %in% dataset$derived) {
       c("derived: MDV" = "From EVID: 0 for observations, 1 otherwise")
     },

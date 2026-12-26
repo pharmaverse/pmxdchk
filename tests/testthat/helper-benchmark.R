@@ -182,13 +182,22 @@ bench_case <- function(id, check, title, about, data, flag = character(),
                        rows = list(), subject = NULL, changed = integer(),
                        watch = union(check, flag), gap = NULL, version = 1,
                        skip = character(), subjects = list(),
-                       targets = list()) {
+                       targets = list(), settings = list(),
+                       priority = character(),
+                       evidence = list()) {
   list(
     id = id, check = check, title = title, about = about, data = data,
     flag = flag, rows = rows, subject = subject, changed = changed,
     watch = watch, gap = gap, version = version, skip = skip,
-    subjects = subjects, targets = targets
+    subjects = subjects, targets = targets, settings = settings,
+    priority = priority, evidence = evidence
   )
+}
+
+# A case can opt into additional review or a specific PK/PD endpoint.
+run_benchmark_case <- function(case) {
+  args <- c(list(data = case$data, dataset = case$id), case$settings)
+  do.call(pmxdchk::run_nmpk_checks, args)
 }
 
 # Some summaries include unaffected comparison groups as context.
@@ -230,6 +239,17 @@ score_benchmark <- function(case, findings) {
   wrong_targets <- vapply(names(case$targets), function(id) {
     !setequal(benchmark_targets(results[[id]]), case$targets[[id]])
   }, logical(1))
+  wrong_priority <- vapply(names(case$priority), function(id) {
+    !identical(results[[id]]$severity, case$priority[[id]])
+  }, logical(1))
+  wrong_evidence <- vapply(names(case$evidence), function(id) {
+    rows <- results[[id]]$flagged_records
+    expected <- case$evidence[[id]]
+    pos <- match(case$rows[[id]], rows[[".rowid"]])
+    anyNA(pos) || any(vapply(names(expected), function(key) {
+      !isTRUE(all.equal(rows[[key]][pos], expected[[key]]))
+    }, logical(1)))
+  }, logical(1))
   problems <- list(
     errors = names(status)[status == "error"],
     missed = setdiff(case$flag, flagged),
@@ -237,7 +257,9 @@ score_benchmark <- function(case, findings) {
     wrong_status = names(expected)[is.na(actual) | actual != expected],
     wrong_rows = names(case$rows)[wrong_rows],
     wrong_subjects = names(case$subjects)[wrong_subjects],
-    wrong_targets = names(case$targets)[wrong_targets]
+    wrong_targets = names(case$targets)[wrong_targets],
+    wrong_priority = names(case$priority)[wrong_priority],
+    wrong_evidence = names(case$evidence)[wrong_evidence]
   )
   list(
     expected = expected, flagged = flagged, problems = problems,

@@ -8,7 +8,219 @@ benchmark_cases <- function() {
     cases_covariates(), cases_compartments(), cases_occasions(),
     cases_pooled(), cases_exclusion(), cases_time_boundaries(),
     cases_sampling_boundaries(), cases_pooled_boundaries(),
-    cases_blq_intervals()
+    cases_blq_intervals(), cases_external_review()
+  )
+}
+
+# Synthetic examples of mechanisms seen in external validation. No study rows.
+cases_external_review <- function() {
+  tad <- "CORE-TIME-005"
+  dose <- "CORE-DOSE-008"
+  high <- "CORE-OBS-005"
+  review <- "CORE-OBS-007"
+  dup <- "CORE-STRUCT-005"
+  core <- "CORE-STRUCT-001"
+  paired <- data.frame(
+    ID = rep(1:8, each = 6), TIME = c(0, 0, 1, 1, 9, 9),
+    CMT = c(1, 3), AMT = c(80, 40, 0, 0, 0, 0), RATE = c(40, 20, 0, 0, 0, 0),
+    EVID = c(1, 1, 0, 0, 0, 0), MDV = c(1, 1, 0, 0, 0, 0),
+    ADDL = c(2, 1, 0, 0, 0, 0), II = c(8, 12, 0, 0, 0, 0),
+    TAD = c(0, 0, 1, 1, 1, 9), DV = c(0, 0, 12, 6, 14, 3)
+  )
+  bad_tad <- spike <- paired
+  bad_tad$TAD[6] <- 1
+  spike$DV[3] <- 1200
+  reversed <- spike[order(spike$ID, spike$TIME, -spike$CMT), ]
+  unmatched <- paired
+  unmatched$CMT <- c(1, 3, 2, 4, 2, 4)
+  keyed <- unmatched
+  keyed$DRUGID <- c("A", "B")
+  ref <- data.frame(
+    ID = rep(1:12, each = 3), TIME = c(0, 1, 6),
+    AMT = rep(c(25, 50, 100, 200), each = 9) * c(1, 0, 0),
+    EVID = c(1, 0, 0), MDV = c(1, 0, 0), DV = c(0, 10, 5)
+  )
+  ref$PLANAMT <- ref$AMT
+  ref$DV <- ref$DV * rep(ref$AMT[ref$EVID == 1], each = 3) / 25
+  bad_dose <- ref
+  bad_dose$AMT[1] <- bad_dose$AMT[1] * 100
+  grid <- paired[rep(3, 2), ]
+  grid$EVID <- 2
+  grid$MDV <- 1
+  grid$DV <- 0
+  grid$TAD <- 0
+  grid <- rbind(paired[1:4, ], grid, paired[5:48, ])
+  grid$NUM <- seq_len(nrow(grid))
+  state_change <- grid
+  state_change$CMT[5:6] <- -1
+  band <- data.frame(
+    ID = rep(1:9, each = 3), TIME = c(0, 1, 4), AMT = c(25, 0, 0),
+    DV = c(0, 1, 1), MDV = c(1, 0, 0), EVID = c(1, 0, 0)
+  )
+  band$DV[band$TIME == 1] <- exp(c(-1, -1, -1, 0, 0, 1, 1, 6, 10))
+  quiet <- band
+  quiet$DV[quiet$TIME == 1] <- exp(c(-1, -1, -1, 0, 0, 1, 1, 2, 3))
+  moderate <- band
+  moderate$DV[26] <- exp(2)
+  settings <- list(thresholds = list(review_nmad = 3))
+  raw <- data.frame(
+    ID = 1, TIME = c(0, 1, 1, 2), AMT = c(40, NA, NA, NA),
+    CONC = c(NA, 150, 8, 4), YTYPE = c(NA, 2, 1, 1)
+  )
+  raw_tad <- raw
+  raw_tad$TAD <- c(NA, NA, 1, 3)
+  log_dv <- spike
+  samples <- log_dv$EVID == 0
+  log_dv$DV[samples] <- log(log_dv$DV[samples])
+  list(
+    bench_case(
+      "paired-product-tad", tad, "Different repeat intervals for two products",
+      paste(
+        "Two infusions start together but repeat at 8 and 12 hours.",
+        "At hour 9 the elapsed times of 1 and 9 hours are both correct."
+      ),
+      paired, subject = 1, watch = c(tad, high, "CORE-TIME-002", dup)
+    ),
+    bench_case(
+      "separate-product-keys", tad, "Doses and samples use different CMTs",
+      "DRUGID links each observed compartment to its own dosing compartment.",
+      keyed, subject = 1, watch = c(tad, high, "CORE-OBS-004")
+    ),
+    bench_case(
+      "unclear-product-keys", tad, "Two doses without a reliable product key",
+      paste(
+        "The two dosing compartments match neither sample compartment.",
+        "No applicable history is known. Skip, do not borrow a denominator."
+      ),
+      unmatched, subject = 1, watch = c(tad, high, "CORE-OBS-004"),
+      skip = c(tad, high, "CORE-OBS-004")
+    ),
+    bench_case(
+      "wrong-product-tad", tad, "TAD borrowed from the other infusion",
+      "At hour 9 product B has not repeated. Its TAD of 1 should be 9.",
+      bad_tad, flag = tad, rows = list("CORE-TIME-005" = 6),
+      evidence = list("CORE-TIME-005" = list(
+        expected_tad = 9, tad_difference = -8
+      )),
+      subject = 1, changed = 6
+    ),
+    bench_case(
+      "paired-product-outlier", high, "Dose for simultaneous products",
+      paste(
+        "A sample in compartment 1 is high. Its reference is 80, not the last",
+        "dose of 40 in compartment 3. There are eight first samples."
+      ),
+      spike, flag = high, rows = list("CORE-OBS-005" = 3),
+      subject = 1, changed = 3,
+      priority = c("CORE-OBS-005" = "High"),
+      evidence = list("CORE-OBS-005" = list(
+        reference_amount = 80, group_records = 8, group_subjects = 8
+      ))
+    ),
+    bench_case(
+      "paired-product-reversed", high, "Same product, opposite order at ties",
+      "Reversing ties moves the high sample to row 4. Its dose remains 80.",
+      reversed, flag = high, rows = list("CORE-OBS-005" = 4),
+      subject = 1, changed = 4,
+      evidence = list("CORE-OBS-005" = list(
+        reference_amount = 80, group_records = 8, group_subjects = 8
+      ))
+    ),
+    bench_case(
+      "small-product-groups", high, "Four samples per group, minimum five",
+      "Despite a large spike, no group meets the minimum. TAD still runs.",
+      spike[1:24, ], subject = 1, changed = 3, watch = c(high, tad),
+      skip = high
+    ),
+    bench_case(
+      "log-product-outlier", high, "Explicit natural-log concentrations",
+      paste(
+        "After back-transformation the high sample is 1200.",
+        "Its product-specific dose is 80 and normalized DV is 15."
+      ),
+      log_dv, subject = 1, changed = 3, settings = list(dv_scale = "log"),
+      flag = high, rows = list("CORE-OBS-005" = 3),
+      evidence = list("CORE-OBS-005" = list(
+        reference_amount = 80, dose_normalized_dv = 15
+      ))
+    ),
+    bench_case(
+      "dose-reference-levels", dose, "Four dose levels match the reference",
+      "Three subjects per level. All twelve doses match the paired amount.",
+      ref, subject = 1, watch = c(dose, "CORE-DOSE-002")
+    ),
+    bench_case(
+      "dose-reference-inflated", dose, "A hundredfold dose discrepancy",
+      paste(
+        "The first dose is 100 times its reference. The broad dose range",
+        "hides it, but both normalized concentrations warrant review."
+      ),
+      bad_dose, subject = 1, changed = 1, flag = c(dose, high),
+      rows = list("CORE-DOSE-008" = 1, "CORE-OBS-005" = 2:3),
+      watch = c(dose, high, "CORE-DOSE-002"),
+      evidence = list("CORE-DOSE-008" = list(amount_ratio = 100))
+    ),
+    bench_case(
+      "grid-event-pair", dup, "Auxiliary events with unique row numbers",
+      "Only NUM differs on these EVID 2 rows. Retain both at medium priority.",
+      grid, subject = 1, changed = 5:6, flag = dup,
+      rows = list("CORE-STRUCT-005" = 5:6),
+      priority = c("CORE-STRUCT-005" = "Medium")
+    ),
+    bench_case(
+      "grid-state-change", dup, "Repeated events switch off a compartment",
+      "A negative CMT can change model state. Keep high priority.",
+      state_change, subject = 1, changed = 5:6, flag = dup,
+      rows = list("CORE-STRUCT-005" = 5:6),
+      priority = c("CORE-STRUCT-005" = "High")
+    ),
+    bench_case(
+      "review-band-clear", review, "No signal at either concentration cutoff",
+      "All samples are inside the lower cutoff. Both checks should run.",
+      quiet, settings = settings, watch = c(high, review)
+    ),
+    bench_case(
+      "review-band-only", review, "An intermediate concentration deviation",
+      "Only the one-hour sample of subject 8 is between the two cutoffs.",
+      moderate, subject = 8, settings = settings, flag = review, changed = 23,
+      rows = list("CORE-OBS-007" = 23), watch = c(high, review),
+      priority = c("CORE-OBS-007" = "Medium")
+    ),
+    bench_case(
+      "review-band-disjoint", review, "Two levels of concentration review",
+      "An intermediate and a high deviation should each appear only once.",
+      band, settings = settings, changed = c(23, 26), flag = c(high, review),
+      rows = list("CORE-OBS-005" = 26, "CORE-OBS-007" = 23),
+      priority = c("CORE-OBS-005" = "High", "CORE-OBS-007" = "Medium")
+    ),
+    bench_case(
+      "review-band-disabled", review, "Secondary review is opt-in",
+      "An intermediate signal is not a high outlier. Extra review is off.",
+      moderate, subject = 8, changed = 23,
+      watch = c(high, review), skip = review
+    ),
+    bench_case(
+      "mixed-endpoint-import", core, "Separate PK from another endpoint",
+      paste(
+        "Choose YTYPE 1. Keep the dose and two PK samples.",
+        "Separate AMT and concentration rows allow event derivation. The",
+        "source is still missing EVID and MDV."
+      ),
+      raw, settings = list(pk_ytype = "1"), flag = core, subject = 1,
+      targets = list("CORE-STRUCT-001" = c("EVID", "MDV")),
+      watch = c(core, dup, "CORE-OBS-001", "CORE-OBS-006")
+    ),
+    bench_case(
+      "mixed-endpoint-row", tad, "Trace a discrepancy to the original row",
+      paste(
+        "After choosing YTYPE 1 the last sample is the third retained row.",
+        "Report the TAD discrepancy against source row 4, not row 3."
+      ),
+      raw_tad, settings = list(pk_ytype = "1"), subject = 1, changed = 4,
+      flag = c(core, tad), rows = list("CORE-TIME-005" = 4),
+      targets = list("CORE-STRUCT-001" = c("EVID", "MDV")),
+      evidence = list("CORE-TIME-005" = list(expected_tad = 2))
+    )
   )
 }
 

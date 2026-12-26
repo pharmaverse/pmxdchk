@@ -51,7 +51,7 @@ check_time_nondecreasing <- function(data, thresholds) {
 check_time_same_time_events <- function(data, thresholds) {
   doses <- which(is_dose(data$EVID) & is.finite(data$TIME) & !is.na(data$ID))
   keys <- intersect(
-    c("ID", "TIME", "CMT", "OCC", "PERIOD", "DOSNO"), names(data)
+    c("ID", "TIME", "DRUGID", "CMT", "OCC", "PERIOD", "DOSNO"), names(data)
   )
   key <- data[doses, keys, drop = FALSE]
   flagged <- doses[duplicated(key) | duplicated(key, fromLast = TRUE)]
@@ -180,6 +180,41 @@ check_time_actual_nominal <- function(data, thresholds) {
   )
 }
 
+#' CORE-TIME-005: Supplied versus reconstructed time after dose
+#'
+#' @param data A mapped NMPK dataset.
+#' @param thresholds A thresholds list; uses `tad_tolerance`.
+#' @return A partial check result.
+#' @noRd
+check_time_tad <- function(data, thresholds) {
+  observed <- is_obs(data$EVID) & is.finite(data$TAD)
+  if (!any(observed)) return(result_skip("No observations with numeric TAD."))
+  expected <- since_dose(data)$time
+  compare <- which(observed & is.finite(expected))
+  if (!length(compare)) {
+    return(result_skip("No applicable dose start. Check DRUGID and TIME."))
+  }
+  delta <- data$TAD - expected
+  tolerance <- thresholds$tad_tolerance
+  # Subtraction of two large clock times can round an exact boundary upward.
+  eps <- 8 * .Machine$double.eps * pmax(1, abs(data$TIME), abs(expected))
+  rows <- compare[abs(delta[compare]) > tolerance + eps[compare]]
+  context <- paste0(
+    " Compared ", length(compare), " of ", sum(observed),
+    " observations with numeric TAD; tolerance ", tolerance, " TIME units."
+  )
+  if (!length(rows)) {
+    return(result_pass(paste0("TAD agrees with time since dosing.", context)))
+  }
+  records <- tibble::as_tibble(data[rows, , drop = FALSE])
+  records$expected_tad <- expected[rows]
+  records$tad_difference <- delta[rows]
+  result_flag(
+    paste0(length(rows), " TAD value(s) differ from elapsed time.", context),
+    length(rows), flagged_records = records
+  )
+}
+
 #' Register the time checks
 #'
 #' The identifier, severity, rule, and guidance of each check in this file,
@@ -217,7 +252,7 @@ register_time_checks <- function() {
     requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
     rule = paste0(
       "Flags two or more dose records (EVID 1 or 4) with the same ID, ",
-      "TIME, and, when present, CMT, OCC, PERIOD and DOSNO."
+      "TIME, and, when present, DRUGID, CMT, OCC, PERIOD and DOSNO."
     ),
     guidance = paste0(
       "Check for duplicated dosing or a merge error. Split doses into ",
@@ -263,6 +298,23 @@ register_time_checks <- function() {
       "Check the sample date and time in the source. A large deviation ",
       "can indicate a wrong date or a sample assigned to the wrong ",
       "nominal time."
+    )
+  )
+
+  register_check(
+    id = "CORE-TIME-005", fn = check_time_tad,
+    title = "Time After Dose Reconciliation",
+    domain = "time", severity = "Medium",
+    min_vars = c("ID", "TIME", "EVID", "AMT", "TAD"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
+    rule = paste(
+      "Compares observation TAD to elapsed TIME from the latest applicable",
+      "dose start, including scheduled ADDL doses. Skips unmatched samples.",
+      "Flags differences above the absolute tolerance (0.01 by default)."
+    ),
+    guidance = paste(
+      "Confirm TAD and TIME use the same units and the start of dosing.",
+      "Check ties, resets, product mapping and nominal or end-based TAD."
     )
   )
 

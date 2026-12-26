@@ -278,6 +278,33 @@ check_dose_ss <- function(data, thresholds) {
   )
 }
 
+#' CORE-DOSE-008: Matched recorded and reference dose amounts
+#'
+#' @param data A mapped NMPK dataset with an explicit reference amount.
+#' @param thresholds A thresholds list (unused).
+#' @return A partial check result.
+#' @noRd
+check_dose_reference <- function(data, thresholds) {
+  compare <- which(
+    is_dose(data$EVID) & is.finite(data$AMT) & is.finite(data$PLANAMT) &
+      data$AMT > 0 & data$PLANAMT > 0
+  )
+  if (!length(compare)) {
+    return(result_skip("No dose with positive, paired AMT and PLANAMT."))
+  }
+  ratio <- data$AMT[compare] / data$PLANAMT[compare]
+  bad <- which(abs(ratio - 1) > sqrt(.Machine$double.eps))
+  if (!length(bad)) {
+    return(result_pass(paste(length(compare), "doses agree with PLANAMT.")))
+  }
+  records <- tibble::as_tibble(data[compare[bad], , drop = FALSE])
+  records$amount_ratio <- ratio[bad]
+  result_flag(
+    paste(length(bad), "of", length(compare), "doses differ from PLANAMT."),
+    length(bad), flagged_records = records
+  )
+}
+
 #' Register the dosing checks
 #'
 #' The identifier, severity, rule, and guidance of each check in this file,
@@ -423,6 +450,23 @@ register_dosing_checks <- function() {
       "Check SS and the dosing interval. Confirm model support for ",
       "superposition (SS = 2) or prior amounts as initial estimates ",
       "(SS = 3) in the control stream."
+    )
+  )
+
+  register_check(
+    id = "CORE-DOSE-008", fn = check_dose_reference,
+    title = "Recorded vs Reference Dose",
+    domain = "dosing", severity = "Medium",
+    min_vars = c("EVID", "AMT", "PLANAMT"),
+    requires = c("CORE-STRUCT-001", "CORE-STRUCT-002"),
+    rule = paste(
+      "Compares positive AMT and PLANAMT in the same units on dose rows.",
+      "A dose group or category is not a reference amount."
+    ),
+    guidance = paste(
+      "Confirm the reference and units. Review titration, rounding, split",
+      "doses, weight-based adjustments and documented reductions before",
+      "querying a discrepancy."
     )
   )
 

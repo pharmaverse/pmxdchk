@@ -9,7 +9,10 @@ default_thresholds()
 \value{
 A named list of thresholds:
 \code{outlier_nmad}, the robust cutoff for concentration, dose, and
-sampling-time outliers; \code{outlier_iqr_k}, the boxplot fence multiplier for
+sampling-time outliers; \code{tad_tolerance}, the absolute tolerance for
+supplied versus reconstructed TAD in TIME units; \code{review_nmad},
+the optional lower concentration review cutoff (0 disables it);
+\code{outlier_iqr_k}, the boxplot fence multiplier for
 covariate outliers; \code{min_quantifiable_n}, the minimum number of
 quantifiable records per subject; \code{predose_cmax_frac}, the predose cutoff
 as a fraction of Cmax; \code{outlier_min_n}, the smallest group in which

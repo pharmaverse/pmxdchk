@@ -55,16 +55,19 @@ check_obs_predose <- function(data, thresholds) {
   time <- data$TIME
   evid <- data$EVID
   dv <- data$DV
-  period <- event_period(data)
+  history <- dose_histories(data)
+  period <- history$period
   doses <- which(is_dose(evid) & is.finite(time) & !is.na(data$ID))
   if (!length(doses)) {
     return(result_skip("No timed dose available for a predose comparison."))
   }
   doses <- doses[order(time[doses])]
   first <- doses[match(period, period[doses])]
-  quant <- which(
-    is_quantifiable(data) & dv > 0 & is.finite(time) & !is.na(first)
-  )
+  positive <- is_quantifiable(data) & dv > 0 & is.finite(time)
+  quant <- which(positive & !is.na(first))
+  if (!length(quant) && any(positive & history$unresolved)) {
+    return(result_skip("No matched predose product. Confirm DRUGID."))
+  }
   at <- time[first[quant]]
   before <- time[quant] < at | (time[quant] == at & quant < first[quant])
   predose <- quant[before]
@@ -110,15 +113,37 @@ check_obs_predose <- function(data, thresholds) {
 #' observations are not assessed.
 #'
 #' @param data A mapped NMPK dataset.
-#' @param thresholds A thresholds list; uses `outlier_nmad`.
+#' @param thresholds A thresholds list; uses `outlier_nmad` and `review_nmad`.
+#' @param review Restrict flags to the optional lower review band.
 #' @return A partial check result.
 #' @noRd
-check_obs_outliers <- function(data, thresholds) {
+check_obs_outliers <- function(data, thresholds, review = FALSE) {
+  high <- thresholds$outlier_nmad
+  lower <- thresholds$review_nmad
+  if (review && (lower <= 0 || lower >= high)) {
+    return(result_skip("Use a positive review cutoff below the main cutoff."))
+  }
   dv <- data$DV
   obs <- which(is_quantifiable(data) & dv > 0)
+  positive <- length(obs)
   since <- since_dose(data)
+  unresolved <- sum(since$unresolved[obs])
+  obs <- obs[!since$unresolved[obs]]
+  note <- if (unresolved) {
+    paste0(" ", unresolved, " unmatched product reference(s); confirm DRUGID.")
+  } else {
+    ""
+  }
+  if (unresolved && !length(obs)) return(result_skip(trimws(note)))
   dose <- since$amount
   by_dose <- any(!is.na(dose[obs]))
+  shared <- sum(since$clock_only[obs])
+  if (shared) {
+    note <- paste0(
+      note, " ", shared, " with no unique dose amount; ",
+      if (by_dose) "not assessed." else "using unnormalized DV."
+    )
+  }
   if (by_dose) {
     dv <- dv / dose
     obs <- obs[!is.na(dv[obs])]
@@ -133,7 +158,7 @@ check_obs_outliers <- function(data, thresholds) {
   } else {
     elapsed <- if (by_tad) since$time else data[["TIME"]]
     if (!any(is.finite(elapsed[obs]))) {
-      return(result_skip("No timed quantifiable observations."))
+      return(result_skip(paste0("No timed quantifiable observations.", note)))
     }
     band <- rep(-Inf, nrow(data))
     after <- which(is.finite(elapsed) & elapsed > 0)
@@ -143,13 +168,24 @@ check_obs_outliers <- function(data, thresholds) {
   }
   groups <- split(obs, grp[obs])
   groups <- groups[lengths(groups) >= thresholds$outlier_min_n]
+  assessed <- sum(lengths(groups))
+  coverage <- paste0(
+    " Assessed ", assessed, "/", positive, " positive observations; ",
+    length(obs) - assessed, " in small groups.", note
+  )
   if (length(groups) == 0) {
-    return(result_skip(
-      "Too few quantifiable observations for outlier detection."
-    ))
+    return(result_skip(paste0(
+      "Too few quantifiable observations for outlier detection.", coverage
+    )))
   }
   flagged <- sort(unlist(lapply(groups, function(i) {
-    i[robust_outliers(log(dv[i]), thresholds$outlier_nmad)]
+    values <- log(dv[i])
+    primary <- robust_outliers(values, high)
+    if (review) {
+      i[robust_outliers(values, lower) & !primary]
+    } else {
+      i[primary]
+    }
   }), use.names = FALSE))
 
   scope <- paste0(
@@ -164,21 +200,46 @@ check_obs_outliers <- function(data, thresholds) {
     }
   )
   if (length(flagged) == 0) {
-    return(result_pass(paste0("No ", scope, ".")))
+    return(result_pass(paste0(
+      "No ", if (review) "additional ", scope, ".", coverage
+    )))
   }
   records <- tibble::as_tibble(data[flagged, , drop = FALSE])
+  matched <- grp[flagged]
+  records$group_records <- unname(lengths(groups)[matched])
+  if ("ID" %in% names(data)) {
+    keys <- subject_keys(data)
+    counts <- vapply(groups[unique(matched)], function(i) {
+      i <- i[!is.na(data$ID[i])]
+      nrow(unique(keys[i, , drop = FALSE]))
+    }, integer(1))
+    records$group_subjects <- unname(counts[matched])
+  }
   if (by_dose) {
+    records$reference_amount <- dose[flagged]
     records$dose_normalized_dv <- dv[flagged]
   }
   result_flag(
     message = paste0(
       length(flagged), " ", scope,
-      " (robust |z| > ", thresholds$outlier_nmad, ")."
+      if (review) paste0(" (", lower, " < robust |z| <= ", high, ").")
+      else paste0(" (robust |z| > ", high, ")."),
+      coverage
     ),
     n_flagged = length(flagged),
     flagged_records = records,
     subject_list = tibble::tibble(ID = unique(data$ID[flagged]))
   )
+}
+
+#' CORE-OBS-007: Optional concentration review below the high cutoff
+#'
+#' @param data A mapped NMPK dataset.
+#' @param thresholds The shared comparison thresholds.
+#' @return A partial check result.
+#' @noRd
+check_obs_review <- function(data, thresholds) {
+  check_obs_outliers(data, thresholds, review = TRUE)
 }
 
 #' CORE-OBS-002: BLQ/CENS/LLOQ internal consistency
@@ -367,9 +428,11 @@ register_observations_checks <- function() {
       "without a usable dose record, by TIME in the same bands. ",
       "Groups smaller than the minimum group size are not ",
       "assessed. Concentrations are first ",
-      "divided by the amount of the subject's most recent dose, so that ",
-      "dose levels are comparable; observations of subjects without a ",
-      "dose record are not assessed."
+      "divided by the amount of the subject's most recent applicable dose ",
+      "(DRUGID or matched dosing and observation compartments). ",
+      "Records without a unique dose amount are left out of normalized ",
+      "groups. If no amount is usable, compare unnormalized DV only ",
+      "where product timing is not ambiguous."
     ),
     guidance = paste0(
       "Open the subject in Profiles. Check units, sample swaps, and ",
@@ -377,6 +440,22 @@ register_observations_checks <- function() {
       "for review, not proof of error. When every observation of a ",
       "subject is flagged, check the dose amount first (CORE-DOSE-002): ",
       "concentrations are compared per unit of dose."
+    )
+  )
+
+  register_check(
+    id = "CORE-OBS-007", fn = check_obs_review,
+    title = "Additional Concentration Review", domain = "observations",
+    severity = "Medium", min_vars = c("EVID", "MDV", "DV"),
+    requires = "CORE-OBS-005",
+    rule = paste(
+      "Optional. Flags only concentrations above a lower robust cutoff",
+      "and at or below the primary cutoff. Uses the same coverage and",
+      "product-specific comparisons as CORE-OBS-005. Zero disables this band."
+    ),
+    guidance = paste(
+      "Review the comparison group size, distinct subjects, units and",
+      "sample timing. These are secondary signals, not confirmed errors."
     )
   )
 

@@ -24,7 +24,8 @@ population, with expected exclusions already adjudicated.}
 A data frame of separate study checks with status (\code{pass}, \code{flag},
 \code{skip}, \code{review}), counts, reasons, provenance and human approval.
 The \code{"details"} attribute holds exceptions with 1-based analysis and
-source row numbers. A flag takes precedence over any additional rows
+source row numbers. Analysis rows refer to the original input before
+endpoint selection. A flag takes precedence over any additional rows
 requiring manual review. Core findings are never modified.
 }
 \description{

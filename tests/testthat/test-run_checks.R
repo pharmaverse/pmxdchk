@@ -232,7 +232,8 @@ test_that("every cutoff of a check is a threshold with a default", {
     c(
       "outlier_nmad", "outlier_iqr_k", "min_quantifiable_n",
       "predose_cmax_frac", "outlier_min_n", "cov_change_frac",
-      "rate_dur_tolerance", "study_median_fold", "analyte_magnitude_fold"
+      "rate_dur_tolerance", "study_median_fold", "analyte_magnitude_fold",
+      "tad_tolerance", "review_nmad"
     )
   )
   with <- function(...) utils::modifyList(defaults, list(...))

@@ -1,0 +1,5 @@
+dose_order,cmt,observations,source_amt,used_amt,amount_mismatch,elapsed_mismatch,first_mismatch
+original,1,101,2000,2000,0,0,0
+original,3,90,1000,1000,0,0,0
+reversed,1,101,2000,2000,0,0,0
+reversed,3,90,1000,1000,0,0,0

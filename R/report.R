@@ -289,7 +289,8 @@ report_overview <- function(data, results) {
   plot <- tryCatch(
     plot_population_profile(
       data,
-      color_by = "dose", flagged = seq_len(nrow(data)) %in% rows
+      color_by = "dose",
+      flagged = (data[[".rowid"]] %||% seq_len(nrow(data))) %in% rows
     ),
     error = function(e) NULL
   )
@@ -305,7 +306,7 @@ report_overview <- function(data, results) {
     tags$p(
       class = "muted",
       "Concentration against time, one line per subject, coloured by the ",
-      "subject's first dose amount. Red circles: observations flagged by a ",
+      "first applicable dose amount. Red circles: observations flagged by a ",
       "check. Log scale; non-positive values are not drawn."
     )
   )
@@ -398,7 +399,12 @@ report_finding <- function(result, decision, max_rows, data = NULL,
   tags <- htmltools::tags
   records <- result$flagged_records
   if (!is.null(records)) {
-    keep <- c("ID", result$detail_columns, review_columns()[1:9])
+    keep <- c(
+      "ID", "DRUGID",
+      if (result$check_id == "CORE-TIME-005") "TAD",
+      if (result$check_id == "CORE-DOSE-008") "PLANAMT",
+      result$detail_columns, review_columns()[1:9]
+    )
     records <- cbind(
       row = records$.rowid,
       as.data.frame(records[, intersect(keep, names(records)), drop = FALSE])

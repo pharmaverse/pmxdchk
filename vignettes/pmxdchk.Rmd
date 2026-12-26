@@ -53,6 +53,39 @@ Review the guess before using it. It is a named character vector, so a wrong
 entry is corrected by assignment, for example `mapping["TIME"] <- "APRLT"`.
 `run_nmpk_checks()` makes the same guess when no mapping is given.
 
+### Mixed outcomes and dose references
+
+Supply `pk_ytype` only after checking the endpoint dictionary. All
+non-observation records remain in the analysis. In the example below,
+the second row is another endpoint. Missing source `EVID` and `MDV`
+remain visible in CORE-STRUCT-001 even when a clear AMT/DV layout
+allows the basic checks to run.
+
+```{r}
+mixed <- data.frame(
+  ID = 1, TIME = c(0, 1, 1, 2), YTYPE = c(NA, 2, 1, 1),
+  AMT = c(40, NA, NA, NA), CONC = c(NA, 150, 8, 4),
+  TAD = c(NA, NA, 1, 3)
+)
+pk <- run_nmpk_checks(mixed, pk_ytype = 1)
+hit <- attr(pk, "results")[["CORE-TIME-005"]]$flagged_records
+hit[, c(".rowid", "TIME", "TAD", "expected_tad", "tad_difference")]
+```
+
+The discrepancy is on input row 4. The rule compares `TAD` with time
+since dose **start**. Confirm units, infusion convention and nominal
+versus actual time before acting. To use a documented product key, add
+`mapping["DRUGID"] <- "PRODUCT"` if that column identifies the same
+product on both dose and sample rows. A measured analyte or observation
+compartment alone need not identify the administered product. Map
+`PLANAMT` only for a positive reference amount in the same units as
+`AMT`. Neither comparison depends on a protocol or an AI assistant.
+
+For documented log-transformed inputs, `dv_scale = "log"` or `"log10"`
+back-transforms measured observations before checking. The default is
+unchanged linear DV. Supply LLOQ on the linear scale. Never infer a log
+scale just because a concentration looks unusual.
+
 ## Run the checks
 
 `run_nmpk_checks()` returns one row per check.
@@ -179,6 +212,20 @@ stricter <- run_nmpk_checks(
 stricter$n_flagged[stricter$check_id == "CORE-OBS-005"]
 findings$n_flagged[findings$check_id == "CORE-OBS-005"]
 ```
+
+Changing `outlier_nmad` affects several rules. For additional concentration
+review alone, keep the primary cutoff and opt into CORE-OBS-007 instead:
+
+```{r}
+extra <- run_nmpk_checks(adppk_corrupted, thresholds = list(review_nmad = 3))
+extra[extra$check_id %in% c("CORE-OBS-005", "CORE-OBS-007"),
+      c("check_id", "status", "severity", "n_flagged")]
+```
+
+The two sets of flagged rows do not overlap. Both use the same minimum
+group size. A passing check can still have unassessed observations; read
+the coverage in its message. Group size counts records, not independent
+subjects. A review signal does not establish an erroneous concentration.
 
 ## Write a report
 

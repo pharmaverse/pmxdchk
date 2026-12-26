@@ -8,6 +8,9 @@
 #' A dosing variable counts only when it carries a value: `ADDL`, `II`, `SS`,
 #' `RATE`, and `DUR` must hold at least one non-missing value other than zero,
 #' and an occasion variable (`OCC`, `DOSNO`, `PERIOD`) more than one value.
+#' Multiple observed DVID, ANALYTE or DRUGID values suggest several analytes.
+#' Multiple matching dosing and observation compartments are a weaker signal
+#' when no product key is supplied. Confirm their meaning against the data.
 #'
 #' @param data A data frame with canonical variable names.
 #' @return A tibble with columns `study_type`, `applicable` (logical), `reason`.
@@ -62,12 +65,17 @@ infer_study_type <- function(data) {
     }
   )
   obs_rows <- if (has("EVID")) data$EVID %in% 0 else rep(TRUE, nrow(data))
-  multi_signals <- if (
-    has("DVID") && dplyr::n_distinct(data$DVID[obs_rows], na.rm = TRUE) > 1
-  ) {
-    "multiple DVID groups among observations"
-  } else {
-    character()
+  multi_signals <- character()
+  for (key in intersect(c("DVID", "DRUGID", "ANALYTE"), nms)) {
+    if (dplyr::n_distinct(known_ids(data[[key]][obs_rows]), na.rm = TRUE) > 1) {
+      multi_signals <- c(
+        multi_signals, paste("multiple", key, "groups among observations")
+      )
+    }
+  }
+  if (!length(multi_signals) &&
+        has(c("ID", "TIME", "EVID", "CMT")) && dose_histories(data)$inferred) {
+    multi_signals <- "multiple matching dose and sample CMTs; confirm mapping"
   }
   studies <- known_ids(data[["STUDYID"]])
   integ_signals <- if (dplyr::n_distinct(studies, na.rm = TRUE) > 1) {
@@ -145,13 +153,15 @@ register_studytype_checks <- function() {
     rule = paste0(
       "Infers study type from the data: a non-zero ADDL, II, or SS, more ",
       "than one occasion (OCC, DOSNO, PERIOD), or repeated dose records ",
-      "indicate multiple dose; a non-zero RATE or DUR indicates IV; more ",
-      "than one DVID among observation records indicates multi-analyte; ",
+      "indicate multiple dose; a non-zero RATE or DUR indicates IV. Multiple ",
+      "observed DVID, DRUGID or ANALYTE values or multiple matching dose ",
+      "and observation compartments suggest more than one analyte; ",
       "more than one STUDYID indicates an integrated dataset. A variable ",
       "that is present but empty or all zero does not count."
     ),
     guidance = paste0(
-      "Compare with the study design. The study type is a description; ",
+      "Confirm product mapping. A CMT need not identify a drug. ",
+      "The study type is a description; ",
       "every check decides from the data whether it applies."
     )
   )

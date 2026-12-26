@@ -21,7 +21,8 @@ check_struct_core_variables <- function(data, thresholds, dataset = NULL) {
   result_flag(
     message = paste0(
       "Missing core variable(s): ", paste(missing, collapse = ", "), ".",
-      if (length(derived) > 0) {
+      if ("EVID" %in% derived) " EVID inferred from separate AMT and DV rows.",
+      if ("MDV" %in% derived) {
         paste0(
           " For the other checks MDV was taken from EVID: 0 on observation ",
           "records, 1 on all others."
@@ -31,7 +32,11 @@ check_struct_core_variables <- function(data, thresholds, dataset = NULL) {
     n_flagged = length(missing),
     summary_table = tibble::tibble(
       variable = missing,
-      status = ifelse(missing %in% derived, "taken from EVID", "missing")
+      status = ifelse(
+        missing %in% derived,
+        ifelse(missing == "EVID", "from AMT and DV", "taken from EVID"),
+        "missing"
+      )
     )
   )
 }
@@ -48,7 +53,7 @@ check_struct_core_variables <- function(data, thresholds, dataset = NULL) {
 #' @noRd
 check_struct_duplicate_records <- function(data, thresholds) {
   keys <- intersect(
-    c("ID", "TIME", "EVID", "CMT", "DVID", "OCC", "PERIOD", "DOSNO"),
+    c("ID", "TIME", "EVID", "DRUGID", "CMT", "DVID", "OCC", "PERIOD", "DOSNO"),
     names(data)
   )
   key_tbl <- data[, keys, drop = FALSE]
@@ -65,16 +70,44 @@ check_struct_duplicate_records <- function(data, thresholds) {
   flagged$duplicate_type <- ifelse(
     exact, "exact duplicate row", "same key, different values"
   )
-  result_flag(
+  # Keep every collision. Only identical, non-observed auxiliary events
+  # (apart from a unique sequence number) qualify for lower priority.
+  grid <- flagged$EVID %in% 2 & flagged[["MDV"]] %in% c(1, 101)
+  if (!length(grid)) grid <- rep(FALSE, n)
+  if (any(grid)) {
+    fields <- c("AMT", "DV", "RATE", "DUR", "SS", "II", "ADDL")
+    for (v in intersect(fields, names(full))) {
+      grid <- grid & (is.na(full[[v]]) | full[[v]] == 0)
+    }
+    if ("CMT" %in% names(full)) {
+      compartment <- to_number(full$CMT)
+      grid <- grid & is.finite(compartment) & compartment >= 0
+    }
+    groups <- dplyr::group_indices(dplyr::group_by(
+      flagged, dplyr::across(dplyr::all_of(keys))
+    ))
+    if ("NUM" %in% names(full)) {
+      ambiguous <- is.na(full$NUM) | duplicated(data.frame(groups, full$NUM))
+      grid <- grid & !groups %in% groups[ambiguous & !exact]
+      full$NUM <- NULL
+    }
+    conflict <- groups[!duplicated(full) & duplicated(groups)]
+    grid <- grid & !groups %in% conflict
+  }
+  flagged$review_priority <- ifelse(grid, "Medium", "High")
+  result <- result_flag(
     message = paste0(
       n, " record(s) share a duplicate key (",
       paste(keys, collapse = " + "), "): ", sum(exact),
       " exact duplicate row(s), ", sum(!exact),
-      " with different values."
+      " with different values.",
+      if (any(grid)) paste0(" ", sum(grid), " medium-priority grid events.")
     ),
     n_flagged = n,
     flagged_records = flagged
   )
+  if (all(grid)) result$severity <- "Medium"
+  result
 }
 
 #' CORE-STRUCT-002: Variable type and numeric parsability
@@ -394,14 +427,15 @@ register_structure_checks <- function() {
     requires = "CORE-STRUCT-001",
     rule = paste0(
       "Flags records sharing the same ID, TIME, EVID and, when present, ",
-      "CMT, DVID, OCC, PERIOD, DOSNO. Each is labelled as an exact row ",
+      "DRUGID, CMT, DVID, OCC, PERIOD, DOSNO. Each is an exact row ",
       "or as the same key with different values (for example a different ",
-      "DV or AMT)."
+      "DV or AMT). Identical non-observed EVID 2 rows without dose or ",
+      "concentration values, apart from a unique NUM, receive medium priority."
     ),
     guidance = paste0(
-      "Remove exact duplicates. For records with the same key but ",
-      "different values, check the source: usually a repeated assay ",
-      "result or a merge error, and only one should remain."
+      "Review duplicates against the source. Distinguish repeated samples ",
+      "and doses from auxiliary grid events. Confirm compartment and model ",
+      "state changes before removing any event."
     )
   )
 

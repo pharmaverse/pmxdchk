@@ -48,7 +48,7 @@ domains <- c(
 # ---- Cases -----------------------------------------------------------------
 
 run_case <- function(case, under_review = TRUE) {
-  findings <- run_nmpk_checks(case$data, dataset = case$id)
+  findings <- run_benchmark_case(case)
   case$results <- attr(findings, "results")
   case$prepared <- attr(findings, "dataset")$data
   case$score <- score_benchmark(case, findings)
@@ -160,7 +160,7 @@ case_plot <- function(case) {
     return(tags$p(class = "small", "No usable TIME values for a profile."))
   }
   flagged_rows <- unlist(lapply(case$results[case$score$flagged], function(r) {
-    r$flagged_records$.rowid
+    r$flagged_records[[".rowid"]]
   }))
   plot <- if (is.null(case$subject)) {
     pmxdchk:::plot_population_profile(
@@ -239,7 +239,11 @@ case_outcome <- function(case) {
           expected,
           if (assert_rows) show_set("Rows", case$rows[[id]]),
           if (assert_subjects) show_set("IDs", case$subjects[[id]]),
-          if (assert_targets) show_set("Targets", case$targets[[id]])
+          if (assert_targets) show_set("Targets", case$targets[[id]]),
+          if (id %in% names(case$priority)) show_set("Priority", case$priority[[id]]),
+          lapply(names(case$evidence[[id]]), function(key) {
+            show_set(key, case$evidence[[id]][[key]])
+          })
         ),
         tags$td(
           chip(if (is.null(result)) "missing" else result$status),
@@ -248,6 +252,12 @@ case_outcome <- function(case) {
           },
           if (assert_subjects) show_set("IDs", result$subjects),
           if (assert_targets) show_set("Targets", benchmark_targets(result)),
+          if (id %in% names(case$priority)) show_set("Priority", result$severity),
+          lapply(names(case$evidence[[id]]), function(key) {
+            show_set(key, result$flagged_records[[key]])
+          }),
+          if (id %in% score$problems$wrong_priority) chip("Wrong priority"),
+          if (id %in% score$problems$wrong_evidence) chip("Wrong evidence"),
           if (id %in% score$problems$wrong_rows) chip("Wrong rows"),
           if (id %in% score$problems$wrong_subjects) chip("Wrong IDs"),
           if (id %in% score$problems$wrong_targets) chip("Wrong targets")
@@ -260,12 +270,17 @@ case_outcome <- function(case) {
 
 # The names of the inputs must not be those of a property of the form: an
 # input named "dataset" would hide the data attributes from the script.
-checklist_item <- function(id) {
+checklist_item <- function(id, priority) {
   item <- catalogue[match(id, catalogue$check_id), ]
   tagList(
     tags$p(
       tags$code(id), " ", tags$strong(item$title), " ",
-      tags$span(class = "small", paste0("Severity: ", item$severity))
+      tags$span(class = "small", paste0(
+        "Severity: ", priority,
+        if (priority != item$severity) {
+          paste0(" (catalogue default: ", item$severity, ")")
+        }
+      ))
     ),
     tags$p(tags$strong("Rule. "), item$rule),
     tags$p(tags$strong("Guidance. "), item$guidance)
@@ -365,7 +380,11 @@ case_page <- function(case) {
         ),
         tags$div(
           class = "stat", tags$b(format(nrow(case$data), big.mark = ",")),
-          tags$span("records")
+          tags$span(if (nrow(case$prepared) < nrow(case$data)) {
+            paste0("input records; ", nrow(case$prepared), " retained")
+          } else {
+            "records"
+          })
         ),
         tags$div(
           class = "stat", tags$b(length(case$flag)),
@@ -395,6 +414,12 @@ case_page <- function(case) {
         class = "panel", id = "summary",
         tags$h2("Summary", if (case$under_review) status_chip(case)),
         tags$p(case$about),
+        if (length(case$settings)) {
+          settings <- unlist(case$settings)
+          tags$p("Run settings: ", tags$code(paste(
+            names(settings), settings, sep = " = ", collapse = ", "
+          )))
+        },
         if (case$under_review) {
           tags$div(id = "case-reviews", `data-case` = case$id)
         }
@@ -402,7 +427,7 @@ case_page <- function(case) {
       tags$section(
         class = "panel", id = "checklist",
         tags$h2("Checklist item"),
-        checklist_item(case$check)
+        checklist_item(case$check, case$results[[case$check]]$severity)
       ),
       tags$section(
         class = "panel", id = "dataset",
@@ -624,7 +649,8 @@ write_page(page(
       tags$p(
         "Each case must match the complete set of flags and any specified",
         "row numbers, subject IDs or targets (study and period keys,",
-        "variables, pairs or DVIDs). Watched checks must run unless a skip is",
+        "variables, pairs or DVIDs), priority and numerical evidence.",
+        "Watched checks must run unless a skip is",
         "explicitly expected. Any execution error fails the case. These",
         "are regression results, not estimates of clinical sensitivity or",
         "specificity."

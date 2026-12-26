@@ -1,0 +1,15 @@
+study,probe,checks,evaluated,changed,errors
+ceftolozane,dose_order,38,24,0,0
+ceftolozane,dv_unit,38,24,0,0
+ceftolozane,recode_id,38,24,0,0
+nimotuzumab,dv_unit,38,24,0,0
+nimotuzumab,recode_id,38,24,0,0
+remifentanil,dv_unit,38,22,0,0
+remifentanil,minutes_to_hours,38,22,0,0
+remifentanil,recode_id,38,22,0,0
+theophylline,dv_unit,38,21,0,0
+theophylline,recode_id,38,21,0,0
+tobramycin,dv_unit,38,21,0,0
+tobramycin,recode_id,38,21,0,0
+veralipride,dv_unit,38,18,0,0
+veralipride,recode_id,38,18,0,0
