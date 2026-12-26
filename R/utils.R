@@ -99,6 +99,31 @@ covariate_outliers <- function(x, name, k) {
   tukey_outliers(log_x, k) | (!is.na(x) & !positive)
 }
 
+#' Subject keys for dosing histories and coverage checks
+#'
+#' @param data A mapped dataset.
+#' @return A key table. A blank study label can follow the only known
+#'   study for that ID, never a choice between multiple studies.
+#' @noRd
+subject_keys <- function(data) {
+  keys <- data[, intersect(c("STUDYID", "ID"), names(data)), drop = FALSE]
+  if (!all(c("STUDYID", "ID") %in% names(keys))) {
+    return(keys)
+  }
+  study <- known_ids(keys$STUDYID)
+  if (anyNA(study)) {
+    id <- known_ids(keys$ID)
+    known <- unique(keys[!is.na(study) & !is.na(id), , drop = FALSE])
+    multiple <- duplicated(known$ID) | duplicated(known$ID, fromLast = TRUE)
+    unique_study <- known[!multiple, , drop = FALSE]
+    missing <- is.na(study)
+    match_id <- match(keys$ID[missing], unique_study$ID)
+    study[missing] <- as.character(unique_study$STUDYID[match_id])
+    keys$STUDYID <- study
+  }
+  keys
+}
+
 #' Independent time sequences in dataset order
 #'
 #' @param data A mapped NMPK dataset.
@@ -109,9 +134,9 @@ event_period <- function(data) {
   if (!n) {
     return(integer())
   }
-  keys <- intersect(c("STUDYID", "ID"), names(data))
+  keys <- subject_keys(data)
   subject <- dplyr::group_indices(dplyr::group_by(
-    data, dplyr::across(dplyr::all_of(keys))
+    keys, dplyr::across(dplyr::everything())
   ))
   reset <- data$EVID %in% c(3, 4)
   occasion <- intersect(c("OCC", "PERIOD", "DOSNO"), names(data))

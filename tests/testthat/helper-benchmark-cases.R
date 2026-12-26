@@ -131,11 +131,25 @@ cases_pooled_boundaries <- function() {
   }
   split <- bench_rich(2)
   split$STUDYID <- ifelse(split$ID == 1 & split$EVID == 0, "B", "A")
+  incomplete <- bench_rich(10)
+  incomplete$STUDYID <- ifelse(incomplete$EVID == 1, "", "A")
   mixed <- matched(5, proportional = TRUE)
   mixed <- mixed[!(mixed$ID %in% c(5, 10) & mixed$NTIME == 2), ]
   late <- mixed$STUDYID == "B" & mixed$NTIME == 2
   mixed$DV[late] <- mixed$DV[late] * 10
   list(
+    bench_case(
+      "study-on-samples", "CORE-DOSE-003", "Study name only on sample rows",
+      paste(
+        "Ten globally unique IDs each have one dose and ten samples.",
+        "Only the samples carry STUDYID. There is a single known study",
+        "for each ID, so blanks must not create a second subject."
+      ),
+      incomplete, subject = 1, changed = which(incomplete$EVID == 1),
+      watch = c(
+        "CORE-DOSE-003", "CORE-DOSE-004", "CORE-OBS-006", "CORE-INT-001"
+      )
+    ),
     bench_case(
       "dose-in-other-study", "CORE-INT-001", "A dose in the wrong study",
       paste(

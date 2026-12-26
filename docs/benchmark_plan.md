@@ -2,8 +2,8 @@
 
 ## What the current result means
 
-The 96 constructed cases are a **regression suite**, not an estimate of
-diagnostic accuracy. They include 58 cases with expected flags and 38 quiet
+The 97 constructed cases are a **regression suite**, not an estimate of
+diagnostic accuracy. They include 58 cases with expected flags and 39 quiet
 controls. All 38 checks have an explicit positive and negative expectation.
 The four descriptive summaries are not checks. The two `nlme` datasets are
 separate examples; they informed rule development and are not a holdout.
@@ -23,7 +23,7 @@ The tests and website share `score_benchmark()` in
 
 ## 1. Increase depth before adding checks
 
-At this snapshot, 13 checks have one explicit positive, 22 have one explicit
+At this snapshot, 13 checks have one explicit positive, 19 have one explicit
 pass, and 10 have just one of each. Four cases require nine explicit skips.
 The following contrasts are covered by the suite. Compare them in pairs,
 and define the expected target before running each new case.
@@ -33,6 +33,7 @@ and define the expected target before running each new case.
 | P0 | All TIME values unreadable vs one invalid time between two valid, decreasing times | Parsing flag in both; TIME-001 skips the first and identifies the decreasing row in the second. |
 | P0 | Predose observation immediately before vs after a tied explicit dose | OBS-004 must respect input order. Include a second period with a different Cmax and a reset. |
 | P0 | Same ID in two studies vs globally unique IDs; same subject with two occasions | Check the full ID set for INT-001 and the affected occasion for OBS-006. A correct subject in the wrong period is not a full hit. |
+| P0 | Dose and samples in different studies vs a blank label on the dose | A reused ID must not link different studies. A blank label alone must not split an unambiguous ID into two subjects. |
 | P1 | Explicit extra doses vs an equivalent ADDL/II schedule, with and without reset | Compare time since dose and interval membership at observations, including an intervening explicit dose. A BLQ at a trough is not an internal gap. |
 | P1 | Pooled studies at 4 vs 5 distinct subjects per matched time, with repeated assays | Extra assays cannot make an undersized group eligible. With no other comparable variables, INT-003 should skip the first. For eligible groups contrast a unit shift with proportional dose scaling. |
 | P1 | Sparse design vs an isolated loss; one vs two samples in period 2 | Score the affected ID, period and quantifiable count. This check counts records across analytes. |

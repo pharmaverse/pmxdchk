@@ -4,7 +4,9 @@
 
 * CORE-DOSE-003, CORE-DOSE-004 and CORE-OBS-006 keep subject IDs
   separate by study. A dose or sample in one study no longer covers a
-  missing record in a different study with the same ID.
+  missing record in a different study with the same ID. Blank study
+  labels can follow the sole known study of an ID in coverage and timing
+  checks without altering the supplied records.
 * CORE-OBS-002 skips when no observed DV can be compared with a finite
   LLOQ. Factor limits are read as their labels, not their storage codes.
 * The app rejects header-only files. For a dataset with zero rows,
@@ -272,7 +274,7 @@
   review form. A review is published as a GitHub discussion, and a case
   passes when two reviewers approve it and nobody disagrees. Every check of
   the checklist now has a case that it must flag and a case that it must
-  pass. The suite includes 96 constructed cases and two real datasets.
+  pass. The suite includes 97 constructed cases and two real datasets.
   New cases distinguish incomplete clocks, tied doses, scheduled repeats,
   study and period boundaries, and repeated assays at the sample-size cutoff.
 * Review drafts are now versioned. Opening a GitHub draft no longer marks

@@ -107,8 +107,7 @@ check_dose_distribution <- function(data, thresholds) {
 #' @return A tibble of unique subject keys.
 #' @noRd
 unmatched_subjects <- function(data, present, required) {
-  keys <- intersect(c("STUDYID", "ID"), names(data))
-  subjects <- tibble::as_tibble(data[, keys, drop = FALSE])
+  subjects <- tibble::as_tibble(subject_keys(data))
   dplyr::setdiff(subjects[present, ], subjects[required, ])
 }
 

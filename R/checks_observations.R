@@ -288,8 +288,11 @@ check_obs_blq_middle <- function(data, thresholds) {
 #' @noRd
 check_obs_min_records <- function(data, thresholds) {
   quant <- is_quantifiable(data)
-  keys <- intersect(c("STUDYID", "ID", "OCC", "PERIOD"), names(data))
-  groups <- dplyr::group_by(data, dplyr::across(dplyr::all_of(keys)))
+  keys <- subject_keys(data)
+  for (name in intersect(c("OCC", "PERIOD"), names(data))) {
+    keys[[name]] <- data[[name]]
+  }
+  groups <- dplyr::group_by(keys, dplyr::across(dplyr::everything()))
   counts <- dplyr::group_keys(groups)
   counts$n_quantifiable <- tabulate(
     dplyr::group_indices(groups)[quant], nbins = nrow(counts)

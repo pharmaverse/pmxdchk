@@ -53,6 +53,20 @@ test_that("a dose and samples in different studies cannot cover each other", {
   expect_equal(missing_obs$subject_list$ID, 1)
 })
 
+test_that("blank study labels do not separate doses from unambiguous samples", {
+  data <- bench_pooled()
+  doses <- data$EVID == 1
+  data$STUDYID[doses] <- rep(c(NA, "  "), 15)
+  th <- default_thresholds()
+  expect_equal(check_dose_obs_no_dose(data, th)$status, "pass")
+  expect_equal(check_dose_dose_no_obs(data, th)$status, "pass")
+  expect_equal(since_dose(data)$time, data$TIME)
+  data$ID[data$ID == 16] <- 1
+  times <- since_dose(data)$time
+  expect_true(all(is.na(times[data$ID == 1 & !doses])))
+  expect_equal(times[data$ID != 1], data$TIME[data$ID != 1])
+})
+
 test_that("CORE-DOSE-005 flags negative ADDL", {
   data <- make_multidose_nmpk()
   data$ADDL[data$EVID == 1][1] <- -2
